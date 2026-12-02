@@ -30,6 +30,8 @@ pub enum Icon {
     Info,
     /// The profile: a head over a pair of shoulders.
     Person,
+    /// Settings: two sliders.
+    Sliders,
     /// Show or hide: an eye.
     Eye,
 }
@@ -158,6 +160,14 @@ pub fn draw(painter: &Painter, rect: Rect, colour: Color32, icon: Icon) {
                 shoulders.push(point(8.0 + 4.8 * angle.cos(), 14.8 + 4.8 * angle.sin()));
             }
             painter.add(egui::Shape::line(shoulders, stroke));
+        }
+        Icon::Sliders => {
+            // Two tracks with a knob on each, offset so the shape reads as controls
+            // rather than as an equals sign.
+            line(&[(2.4, 5.4), (13.6, 5.4)]);
+            painter.circle_filled(point(6.2, 5.4), 1.9 * scale, colour);
+            line(&[(2.4, 10.6), (13.6, 10.6)]);
+            painter.circle_filled(point(9.8, 10.6), 1.9 * scale, colour);
         }
         Icon::Eye => {
             line(&[

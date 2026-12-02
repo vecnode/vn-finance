@@ -135,9 +135,9 @@ pub fn show(ui: &mut Ui, model: &DashboardModel) -> Option<Action> {
                         .color(theme::palette(ui.ctx()).text),
                 );
             });
-            cells.mono(&quarter.totals.invoice_count.to_string());
-            cells.custom(|ui| money_right(ui, quarter.totals.base_cents));
-            cells.custom(|ui| money_right(ui, quarter.totals.retencao_sofrida_cents));
+            cells.figure(&quarter.totals.invoice_count.to_string());
+            cells.figure(&format_eur(quarter.totals.base_cents));
+            cells.figure(&format_eur(quarter.totals.retencao_sofrida_cents));
             // A derived rate, so the person can see whether a receipt was withheld at
             // the rate they expected.
             let effective = if quarter.totals.base_cents > 0 {
@@ -148,14 +148,11 @@ pub fn show(ui: &mut Ui, model: &DashboardModel) -> Option<Action> {
                 "—".to_owned()
             };
             cells.custom(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                    ui.label(
-                        egui::RichText::new(effective)
-                            .size(theme::BODY_SMALL)
-                            .monospace()
-                            .color(theme::palette(ui.ctx()).text_3),
-                    );
-                });
+                ui.label(
+                    egui::RichText::new(effective)
+                        .size(theme::BODY)
+                        .color(theme::palette(ui.ctx()).text_3),
+                );
             });
         },
     );
@@ -177,16 +174,4 @@ pub fn show(ui: &mut Ui, model: &DashboardModel) -> Option<Action> {
          adiantamento.",
     );
     action
-}
-
-/// A figure, right-aligned the way a column of money reads.
-fn money_right(ui: &mut Ui, cents: i64) {
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-        ui.label(
-            egui::RichText::new(format_eur(cents))
-                .size(theme::BODY_SMALL)
-                .monospace()
-                .color(theme::palette(ui.ctx()).text),
-        );
-    });
 }

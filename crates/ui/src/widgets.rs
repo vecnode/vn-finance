@@ -939,7 +939,12 @@ impl<'u, 'c> Cells<'u, 'c> {
         });
     }
 
-    /// A date or a hash, in the monospace face.
+    /// An identifier, a hash or a timestamp, in the monospace face.
+    ///
+    /// Monospace is for values a person *compares character by character* — a source id,
+    /// a stored file name, a hash in the Cofre. It is not for money: a price is read as a
+    /// quantity, and setting it in a coding face puts the table in two alphabets at once,
+    /// which is what made the invoices table look assembled rather than designed.
     pub fn mono(&mut self, value: &str) {
         let palette = palette(self.ui.ctx());
         self.advance(|ui| {
@@ -952,18 +957,43 @@ impl<'u, 'c> Cells<'u, 'c> {
         });
     }
 
-    /// A figure, in the monospace face, sitting where its column's alignment puts it.
+    /// A date: the body face, in the second ink.
+    ///
+    /// A date is a number read as a date, so it takes the size of the row's other values
+    /// and gives up emphasis instead of legibility.
+    pub fn date(&mut self, value: &str) {
+        let palette = palette(self.ui.ctx());
+        self.advance(|ui| {
+            ui.label(RichText::new(value).size(theme::BODY).color(palette.text_2));
+        });
+    }
+
+    /// A figure, sitting where its column's alignment puts it.
     ///
     /// Money and percentages go here rather than through a hand-rolled right-to-left
     /// layout in every page: the column already knows it is right-aligned, and a cell
     /// that laid itself out would be a second opinion on the same question.
+    ///
+    /// It is `BODY`, the size of the row's other values, because a table is read along
+    /// its rows: a number set one size smaller than the name beside it is the number
+    /// apologising for itself. Right alignment, not a second typeface, is what makes a
+    /// column of money scan.
     pub fn figure(&mut self, value: &str) {
+        let palette = palette(self.ui.ctx());
+        self.advance(|ui| {
+            ui.label(RichText::new(value).size(theme::BODY).color(palette.text));
+        });
+    }
+
+    /// The figure a row adds up to: the same size as [`Cells::figure`], in the strong
+    /// weight, so the column that is the answer to the row leads it without growing.
+    pub fn total(&mut self, value: &str) {
         let palette = palette(self.ui.ctx());
         self.advance(|ui| {
             ui.label(
                 RichText::new(value)
-                    .size(theme::BODY_SMALL)
-                    .monospace()
+                    .size(theme::BODY)
+                    .strong()
                     .color(palette.text),
             );
         });

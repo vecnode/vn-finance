@@ -75,7 +75,7 @@ dashboard.
 | `crates/core/` | The domain: money, dates, calendar, conditions, rules, profile, estimates, flags, NIF, the PDF reader and the `fatura-recibo` parser |
 | `crates/core/tests/golden/` | Parity fixtures generated from the TypeScript implementation, and the tests that assert them |
 | `crates/store/` | The vault: locations, atomic writes, append-only ledgers, the document index, the lock, the view model |
-| `crates/ui/` | The window: theme, widgets, icons, the mark, the ten pages, the profile form, the receipt flow |
+| `crates/ui/` | The window: theme, widgets, icons, the mark, the eleven pages, the profile form, the receipt flow |
 | `apps/vnfin/` | The binary |
 | `assets/logo/` | The mark: the three SVGs, the rendered PNGs at nine sizes, the two `.rgba` icons, `BRAND.md` the design record and `MANIFEST.toml` the digests |
 | `xtask/` | `cargo xtask ci` — the gate |
@@ -84,6 +84,7 @@ dashboard.
 | `design/` | The reviewed mockup the window's structure and colour were ported from |
 | `scripts/` | Launchers: `scripts/run.bat` builds the release and opens the window |
 | `docs/` | Domain reference, privacy model, the port plan, `UI.md` — the window's own rules: palette, type scale, tables, figures, and the constraints a page has to keep — and `ROLLOVER.md`, the yearly checklist |
+| `PENDENTES.md` | The pack's open questions (`todo` in `rules/pt/<year>.json`) in prose. Maintainer material: it is deliberately **not** shown in the window, and a core test fails if the two lists drift apart. |
 
 ## Branches
 

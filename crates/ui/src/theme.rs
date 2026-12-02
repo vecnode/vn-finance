@@ -14,12 +14,16 @@
 //! - no text is below 11 px. The stylesheet's own header says nothing below 12 px is
 //!   text for reading, and then used 9.5 px in six places.
 //!
-//! The browser had one dark mode, driven by `prefers-color-scheme`. This window is
-//! white, and only white: it applies the light palette once and pins the theme
-//! preference to `Light`, so the desktop's own dark mode cannot take the colours back
-//! on the next frame. The dark palette stays in the file because the contrast tests
-//! measure it — a theme nobody renders is still a table of colours, and a table nobody
-//! checks rots.
+//! The browser had one dark mode, driven by `prefers-color-scheme`. This window has two
+//! palettes and a switch: the choice is stored in the vault (`settings.json`), drawn on
+//! the Definições page, and applied when it differs from what the context holds. The
+//! preference is **pinned** rather than followed — `apply` sets the theme preference as
+//! well as the visuals — so a desktop switching to dark mode at dusk cannot repaint a
+//! window that was asked to stay white, and the reverse is equally true.
+//!
+//! Both palettes are measured by the same tests: 4.5:1 for every text pair and 3:1 for a
+//! control boundary and the scroll bar. A palette nobody rendered would be a table of
+//! colours that rots; a palette a person can select is one the tests have to hold.
 
 use egui::{Color32, Context, CornerRadius, FontFamily, FontId, Margin, Stroke, TextStyle, Visuals};
 

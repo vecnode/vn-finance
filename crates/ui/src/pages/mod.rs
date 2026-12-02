@@ -7,6 +7,7 @@
 
 pub mod agenda;
 pub mod cofre;
+pub mod definicoes;
 pub mod diagnostico;
 pub mod irs;
 pub mod iva;
@@ -77,6 +78,8 @@ pub enum Action {
     },
     /// Close the receipt form without registering anything.
     CloseReceipt,
+    /// Draw the window in another palette, and remember the choice.
+    SetTheme(vnf_store::settings::Theme),
 }
 
 /// The page a person reaches when the figures they asked for need a profile.

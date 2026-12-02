@@ -42,11 +42,11 @@ fn draw_with(
     size: egui::Vec2,
     system_theme: Option<egui::Theme>,
 ) -> usize {
-    // A context is per-test and the window applies its palette to the one it is given
-    // once, so the harness gives each fresh context the same white window the real one
-    // starts with. The application's own application of it is checked by
-    // `a_dark_desktop_cannot_turn_the_window_dark`.
-    vnf_ui::theme::apply(ctx, false);
+    // A context is per-test and the window installs its own palette on the one it is
+    // given once, so the harness gives each fresh context the palette the app is about
+    // to draw. The window's own application of it is checked by
+    // `the_window_draws_the_theme_saved_in_the_vault`.
+    vnf_ui::theme::apply(ctx, app.theme().is_dark());
     let mut shapes = 0;
     for _ in 0..SETTLED {
         let input = RawInput {
@@ -93,7 +93,7 @@ fn painted_text_at(app: &mut App, size: egui::Vec2) -> Vec<(String, Rect)> {
     }
 
     let ctx = egui::Context::default();
-    vnf_ui::theme::apply(&ctx, false);
+    vnf_ui::theme::apply(&ctx, app.theme().is_dark());
     let mut texts = Vec::new();
     for _ in 0..SETTLED {
         let input = RawInput {
@@ -197,23 +197,86 @@ fn a_filled_vault_draws_the_dashboard() -> Result<(), Problem> {
 }
 
 #[test]
-fn the_window_is_drawn_in_the_light_palette_only() -> Result<(), Problem> {
-    // The application is white: there is no switch, and the window must not take its
-    // palette from the system's dark mode either.
+fn the_window_draws_the_theme_saved_in_the_vault() -> Result<(), Problem> {
+    // The theme stopped being a constant: it is a preference, chosen on Definições,
+    // written to the vault, and drawn from there. A window that has never chosen is the
+    // white one it always was.
+    use vnf_store::settings::{Settings, Theme};
+    use vnf_ui::pages::Action;
+    use vnf_ui::theme::Palette;
+
+    let dir = tempfile::tempdir()?;
+    seeded(dir.path())?;
+    {
+        let mut app = app_for(dir.path())?;
+        let ctx = egui::Context::default();
+        draw_at(&mut app, &ctx, vec2(1280.0, 900.0));
+        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::light());
+
+        // The page asks for the change; the window performs it and rebuilds from the vault.
+        app.perform(Action::SetTheme(Theme::Dark));
+        draw_at(&mut app, &ctx, vec2(1280.0, 900.0));
+        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::dark());
+    }
+
+    // And it was written, so the next window opens dark without being told again.
+    {
+        let reopened = session(dir.path())?;
+        assert_eq!(reopened.vault().load_settings()?.theme, Theme::Dark);
+        let mut app = App::build(reopened, TODAY, YEAR);
+        let fresh = egui::Context::default();
+        draw_at(&mut app, &fresh, vec2(1280.0, 900.0));
+        assert_eq!(vnf_ui::theme::palette(&fresh), Palette::dark());
+
+        // Back to light: the same door, in the other direction.
+        app.perform(Action::SetTheme(Theme::Light));
+        draw_at(&mut app, &fresh, vec2(1280.0, 900.0));
+        assert_eq!(vnf_ui::theme::palette(&fresh), Palette::light());
+    }
+
+    let reopened = session(dir.path())?;
+    assert_eq!(reopened.vault().load_settings()?, Settings::default());
+    Ok(())
+}
+
+#[test]
+fn the_settings_page_offers_the_two_themes_and_says_which_one_is_on() -> Result<(), Problem> {
     let dir = tempfile::tempdir()?;
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
-    let shapes = draw(&mut app);
-    assert!(shapes > 0);
-    let first = draw(&mut app);
-    assert_eq!(shapes, first, "the same model must draw the same way twice");
+    app.go(Page::Definicoes);
+    let texts: Vec<String> = painted_text_at(&mut app, vec2(1280.0, 900.0))
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect();
+
+    for expected in [
+        "Definições",
+        "TEMA",
+        "Claro",
+        "Escuro",
+        "fundo branco, texto escuro",
+        "fundo azul-escuro, texto claro",
+    ] {
+        assert!(
+            texts.iter().any(|text| text == expected),
+            "the settings page is missing {expected:?}: {texts:?}"
+        );
+    }
+    // The page with only a theme changer has only a theme changer: no second section.
+    assert_eq!(
+        texts.iter().filter(|text| text.as_str() == "TEMA").count(),
+        1,
+        "one setting, one heading"
+    );
     Ok(())
 }
 
 #[test]
 fn a_dark_desktop_cannot_turn_the_window_dark() -> Result<(), Problem> {
-    // The palette is pinned, not merely set once: egui re-derives its style from the
-    // system theme, so a machine set to dark mode is the case that would break it.
+    // The palette comes from the vault and is pinned, not merely set once: egui
+    // re-derives its style from the system theme, so a machine set to dark mode is the
+    // case that would break a light window.
     let dir = tempfile::tempdir()?;
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
@@ -526,7 +589,7 @@ fn painted_rects_at(app: &mut App, ctx: &egui::Context, size: egui::Vec2) -> Vec
         }
     }
 
-    vnf_ui::theme::apply(ctx, false);
+    vnf_ui::theme::apply(ctx, app.theme().is_dark());
     let mut rects = Vec::new();
     for _ in 0..RECTS_SETTLED {
         let input = RawInput {
@@ -596,8 +659,9 @@ fn no_painted_box_reaches_past_the_right_edge() -> Result<(), Problem> {
 
 #[test]
 fn the_rules_page_paints_a_scroll_bar_a_person_can_see() -> Result<(), Problem> {
-    // The page that made the bar's absence obvious: 21 open questions make it many screens
-    // tall, and a bar outside the window is a page with no way down. This finds the bar by
+    // The page that made the bar's absence obvious: its two tables — every source the
+    // pack cites and every obligation it declares — make it many screens tall, and a bar
+    // outside the window is a page with no way down. This finds the bar by
     // its geometry — the theme's 8-point bar, four points inside the page's right margin —
     // and by its colour, the palette's own `scroll` token, which the theme pins at 3:1
     // against what it sits on.
@@ -661,6 +725,104 @@ fn the_window_redraws_after_a_reload() -> Result<(), Problem> {
     assert!(first > 0 && second > 0);
     // A second pass over the same model must not drift.
     assert_eq!(first, second, "the same model must draw the same way twice");
+    Ok(())
+}
+
+/// Every painted string, with the font family it was set in.
+///
+/// A shape carries the laid-out galley, and the galley's job carries the format of each
+/// section: that is close enough to "how the window drew it" to hold a typographic
+/// decision to a test, which no assertion about the words alone can do.
+fn painted_fonts_at(app: &mut App, size: egui::Vec2) -> Vec<(String, egui::FontFamily)> {
+    fn collect(shape: &egui::Shape, out: &mut Vec<(String, egui::FontFamily)>) {
+        match shape {
+            egui::Shape::Text(text) => {
+                let family = text
+                    .galley
+                    .job
+                    .sections
+                    .first()
+                    .map_or(egui::FontFamily::Proportional, |section| {
+                        section.format.font_id.family.clone()
+                    });
+                out.push((text.galley.text().to_owned(), family));
+            }
+            egui::Shape::Vec(shapes) => {
+                for shape in shapes {
+                    collect(shape, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let ctx = egui::Context::default();
+    vnf_ui::theme::apply(&ctx, app.theme().is_dark());
+    let mut fonts = Vec::new();
+    for _ in 0..SETTLED {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| app.draw(ui));
+        fonts.clear();
+        for clipped in &output.shapes {
+            collect(&clipped.shape, &mut fonts);
+        }
+        output.textures_delta.clear();
+    }
+    fonts
+}
+
+#[test]
+fn the_invoices_page_sets_money_in_the_body_face_and_states_the_count_once() -> Result<(), Problem> {
+    // Two decisions from the review of this page, held as tests because both are easy to
+    // undo by accident.
+    let dir = tempfile::tempdir()?;
+    seeded(dir.path())?;
+    let mut app = app_for(dir.path())?;
+    app.go(Page::Recibos);
+    // Taller than the window, so the footnote and the last row are actually laid out.
+    let size = vec2(1400.0, 1600.0);
+    let texts: Vec<String> = painted_text_at(&mut app, size)
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect();
+
+    // The count lives in the heading, once, and says "2 documentos" — not the "documento(s)"
+    // that used to be repeated under five figures.
+    assert!(
+        texts.iter().any(|text| text == "Exercício 2026 · 2 documentos"),
+        "the heading must state the count: {texts:?}"
+    );
+    assert!(
+        !texts.iter().any(|text| text.contains("documento(s)")),
+        "the count is still written with a placeholder plural: {texts:?}"
+    );
+    // And the four figures are the four terms of the sum above the table.
+    for label in [
+        "BASE TRIBUTÁVEL",
+        "IVA LIQUIDADO",
+        "RETENÇÃO SOFRIDA",
+        "LÍQUIDO A RECEBER",
+    ] {
+        assert!(
+            texts.iter().any(|text| text == label),
+            "the figures lost {label}: {texts:?}"
+        );
+    }
+
+    // No money and no date is set in the monospace face: mono is for identifiers, and a
+    // table in two alphabets was what made this page look assembled rather than designed.
+    for (text, family) in painted_fonts_at(&mut app, size) {
+        if text.ends_with('€') || text.starts_with("2026-") {
+            assert_ne!(
+                family,
+                egui::FontFamily::Monospace,
+                "{text:?} is set in the monospace face"
+            );
+        }
+    }
     Ok(())
 }
 

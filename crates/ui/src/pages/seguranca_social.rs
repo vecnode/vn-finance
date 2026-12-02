@@ -211,7 +211,7 @@ pub fn show(ui: &mut Ui, model: &DashboardModel, today: &str, quarter: i64) -> O
                         .color(theme::palette(ui.ctx()).text),
                 );
             });
-            cells.mono(&report.totals.invoice_count.to_string());
+            cells.figure(&report.totals.invoice_count.to_string());
             cells.figure(&format_eur(report.social_security.service_income_cents));
             cells.figure(&format_eur(report.social_security.relevant_income_cents));
             cells.figure(&format_eur(report.social_security.contribution_cents));

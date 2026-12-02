@@ -37,6 +37,12 @@ Descarrega o ficheiro na página de
 O cofre fica em `~/.vn-finance` (`%USERPROFILE%\.vn-finance` no Windows) e é criado no
 primeiro arranque.
 
+Atualizar é substituir a pasta do programa: o cofre fica onde está — perfil, livro de
+faturas, obrigações cumpridas, documentos arquivados — e a versão nova volta a lê-lo, sem
+importar nada e sem tocar nos ficheiros. Só as pastas que faltarem são criadas. O pacote de
+regras viaja dentro do arquivo, ao lado do executável, por isso a lei aplicada é a da
+versão que abriste; o que é teu não é substituído.
+
 O programa não é só para Windows: compila em Linux e em macOS a partir do código, na
 secção seguinte, que dá exatamente o mesmo programa. A release traz o binário de Windows
 porque é esse que é testado antes de cada etiqueta, e um arquivo que ninguém corre é um

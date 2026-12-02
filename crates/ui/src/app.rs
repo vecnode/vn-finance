@@ -39,13 +39,15 @@ pub enum Page {
     Regras,
     /// Profile, vault and rule pack, in one place.
     Diagnostico,
+    /// The window's own preferences. Today that is the theme, and nothing else.
+    Definicoes,
     /// What this application does not do.
     Sobre,
 }
 
 impl Page {
     /// Every page, in the order the rail lists them.
-    pub const ALL: [Page; 10] = [
+    pub const ALL: [Page; 11] = [
         Page::Painel,
         Page::Agenda,
         Page::Recibos,
@@ -55,6 +57,7 @@ impl Page {
         Page::Cofre,
         Page::Regras,
         Page::Diagnostico,
+        Page::Definicoes,
         Page::Sobre,
     ];
 
@@ -71,6 +74,7 @@ impl Page {
             Self::Cofre => "Cofre de documentos",
             Self::Regras => "Regras & fontes",
             Self::Diagnostico => "Diagnóstico",
+            Self::Definicoes => "Definições",
             Self::Sobre => "About",
         }
     }
@@ -88,6 +92,7 @@ impl Page {
             Self::Cofre => "Onde vivem os ficheiros, o que está arquivado e as faturas em PDF",
             Self::Regras => "A lei citada por trás de cada número",
             Self::Diagnostico => "Perfil, cofre e pacote de regras",
+            Self::Definicoes => "A aparência da janela",
             Self::Sobre => "O que esta aplicação não faz",
         }
     }
@@ -135,24 +140,31 @@ impl Page {
             Self::Irs => Icon::Form,
             Self::Cofre => Icon::Lock,
             Self::Regras => Icon::Book,
-            Self::Diagnostico | Self::Sobre => Icon::Info,
+            Self::Diagnostico => Icon::Info,
+            Self::Definicoes => Icon::Sliders,
+            Self::Sobre => Icon::Info,
         }
     }
 }
 
 /// The size the window opens at.
-pub const WINDOW_START: [f32; 2] = [1180.0, 780.0];
+///
+/// Wide enough for the invoices table to keep its nine columns without dropping IVA and
+/// Retenção, and tall enough for a page's heading, its figures and a screenful of rows
+/// before the first scroll. The first version opened at 1180 × 780, which is the size of
+/// a small laptop panel and made the widest page wrap on the machine it was reviewed on.
+pub const WINDOW_START: [f32; 2] = [1400.0, 900.0];
 
 /// The smallest the window may be made.
 ///
-/// The height is not an aesthetic choice. The rail lists ten pages in three groups and
-/// closes with the profile button, and the rail does not scroll, so the whole list has
-/// to fit above the privacy lines at its foot. Measured, the list ends at 614 points and
-/// the foot begins at `height - 64`, so 700 leaves the last row 22 points of air.
+/// The height is not an aesthetic choice. The rail lists eleven pages in three groups
+/// and closes with the profile button, and the rail does not scroll, so the whole list
+/// has to fit above the privacy lines at its foot. Measured, the list ends at 648 points
+/// and the foot begins at `height - 64`, so 740 leaves the last row 28 points of air.
 /// `the_rail_fits_in_the_smallest_window` checks exactly that, so a page added to
 /// `Page::ALL` which pushes the list past this height fails the test instead of quietly
 /// hiding the last button under the foot.
-pub const WINDOW_MIN: [f32; 2] = [920.0, 700.0];
+pub const WINDOW_MIN: [f32; 2] = [920.0, 740.0];
 
 /// The height of the rail's foot: the two lines that say where the data lives.
 ///
@@ -169,9 +181,10 @@ pub const RAIL_ROW: f32 = 32.0;
 
 /// The window.
 ///
-/// One theme, the light one. The palette still carries a dark set — the contrast tests
-/// check both, and the day this window grows a switch the colours are ready — but the
-/// application itself is white, which is what it was asked to be.
+/// Two palettes, one product. The theme is a preference stored in the vault (see the
+/// Definições page), so the window draws what the person chose and survives the next
+/// launch; the system's own dark mode never repaints it, because the preference is
+/// pinned rather than followed.
 pub struct App {
     session: Session,
     model: Option<DashboardModel>,
@@ -180,12 +193,13 @@ pub struct App {
     page: Page,
     today: String,
     year: i64,
-    /// Whether the light palette has been pushed into the context yet.
+    /// The palette the context was last built with, or `None` before the first frame.
     ///
-    /// The window is painted from the theme it pins on its first frame: a test that
-    /// builds an `App` with no graphics context still draws the white window, and the
-    /// system's own dark mode cannot repaint it halfway through.
-    theme_applied: bool,
+    /// The theme is applied when this stops matching what the vault says, which is what
+    /// makes the Definições chip take effect on the next frame instead of the next
+    /// launch — and what keeps the window from rebuilding its whole style sixty times a
+    /// second for a value that has not changed.
+    applied_theme: Option<vnf_store::settings::Theme>,
     /// A line under the header confirming the last thing that happened.
     status: Option<String>,
     /// Which agenda view is showing.
@@ -207,9 +221,12 @@ impl App {
     /// Build the window from an open session.
     #[must_use]
     pub fn new(cc: &eframe::CreationContext<'_>, session: Session, today: &str, year: i64) -> Self {
+        // The light window is what the context holds before the first frame, so a slow
+        // first frame does not flash the system's palette. The vault's own choice is
+        // applied at the top of `draw`, one frame later.
         theme::apply(&cc.egui_ctx, false);
         let mut app = Self::build(session, today, year);
-        app.theme_applied = true;
+        app.applied_theme = Some(vnf_store::settings::Theme::Light);
         app
     }
 
@@ -223,7 +240,7 @@ impl App {
             page: Page::Painel,
             today: today.to_owned(),
             year,
-            theme_applied: false,
+            applied_theme: None,
             status: None,
             filter: agenda::Filter::default(),
             quarter: pages::painel::current_quarter(today),
@@ -233,6 +250,20 @@ impl App {
         };
         app.reload();
         app
+    }
+
+    /// The palette the window is drawing in: the vault's choice, or the light window
+    /// before the model has been read.
+    ///
+    /// Public because a render test has to install the same palette on the context it
+    /// lends the window: egui's style is per context, and a test that drew the window on
+    /// a context still wearing the default style would be measuring a different product.
+    #[must_use]
+    pub fn theme(&self) -> vnf_store::settings::Theme {
+        self.model
+            .as_ref()
+            .map(|model| model.settings.theme)
+            .unwrap_or_default()
     }
 
     /// Rebuild the model, keeping the page it was showing.
@@ -631,6 +662,7 @@ impl App {
             Page::Cofre => pages::cofre::show(ui, model),
             Page::Regras => pages::regras::show(ui, model),
             Page::Diagnostico => pages::diagnostico::show(ui, model),
+            Page::Definicoes => pages::definicoes::show(ui, model),
             Page::Sobre => pages::sobre::show(ui, model),
         };
         if let Some(action) = action {
@@ -719,6 +751,28 @@ impl App {
                     "Escolher outra pasta chega com o seletor de ficheiros, na próxima etapa.".to_owned(),
                 );
             }
+            pages::Action::SetTheme(chosen) => {
+                // A preference, written like every other write: through the session, then
+                // the model is rebuilt from what the vault now holds. If the write fails
+                // the window keeps drawing the theme it had, and the status line says why
+                // rather than the chip claiming a change that did not happen.
+                match self
+                    .session
+                    .vault()
+                    .save_settings(&vnf_store::Settings { theme: chosen })
+                {
+                    Ok(()) => {
+                        self.reload();
+                        self.status = Some(format!(
+                            "Tema {} guardado.",
+                            pages::definicoes::label(chosen).to_lowercase()
+                        ));
+                    }
+                    Err(error) => {
+                        self.status = Some(format!("O tema não foi guardado: {error}"));
+                    }
+                }
+            }
         }
     }
 }
@@ -738,9 +792,12 @@ impl App {
     /// honestly assert about a layout.
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        if !self.theme_applied {
-            theme::apply(&ctx, false);
-            self.theme_applied = true;
+        // What the vault says the window should look like. Before the first model there
+        // is no answer, and the light palette is what the context already holds.
+        let wanted = self.theme();
+        if self.applied_theme != Some(wanted) {
+            theme::apply(&ctx, wanted.is_dark());
+            self.applied_theme = Some(wanted);
         }
         let palette = theme::palette(&ctx);
 
@@ -1053,8 +1110,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn there_are_ten_pages_and_every_one_says_what_it_is_for() {
-        assert_eq!(Page::ALL.len(), 10);
+    fn there_are_eleven_pages_and_every_one_says_what_it_is_for() {
+        assert_eq!(Page::ALL.len(), 11);
         for page in Page::ALL {
             assert!(!page.label().is_empty());
             // The lead is not decoration: it is the sentence that teaches a first-time
@@ -1094,6 +1151,26 @@ mod tests {
     }
 
     #[test]
+    fn the_window_opens_bigger_than_the_smallest_it_allows() {
+        // The start size is a decision, not a leftover: a window that opened at its own
+        // minimum had no room for the invoices table and the four figures above it, and
+        // the first thing a person did with it was resize it. Compared through
+        // parameters so the check is not a constant expression clippy can fold away.
+        opens_above(WINDOW_START[0], WINDOW_MIN[0], "wider than the minimum");
+        opens_above(WINDOW_START[1], WINDOW_MIN[1], "taller than the minimum");
+        opens_above(WINDOW_START[0], 1360.0, "the reviewed width");
+        opens_above(WINDOW_START[1], 860.0, "the reviewed height");
+    }
+
+    /// Whether the window opens above a floor, with the sizes passed in.
+    fn opens_above(start: f32, floor: f32, why: &str) {
+        assert!(
+            start > floor,
+            "{why}: the window opens at {start}, the floor is {floor}"
+        );
+    }
+
+    #[test]
     fn the_rail_groups_cover_every_page() {
         let groups: std::collections::BTreeSet<&str> = Page::ALL.iter().map(|page| page.group()).collect();
         assert_eq!(groups.len(), 3);
@@ -1104,10 +1181,19 @@ mod tests {
     }
 
     #[test]
-    fn the_keyboard_reaches_every_page() {
-        for (index, page) in Page::ALL.iter().enumerate() {
-            let _ = key_for(index + 1);
-            assert!(!page.label().is_empty());
+    fn the_keyboard_reaches_the_first_ten_pages_and_the_rail_reaches_all_of_them() {
+        // Eleven pages and ten digits: Ctrl+1..9 and Ctrl+0 walk the rail, and the last
+        // page (About) is reached from the rail itself. The omission is deliberate and
+        // written here rather than left as a page nobody noticed was unreachable.
+        assert_eq!(Page::ALL.len(), 11);
+        assert_eq!(Page::ALL.last().map(|page| page.label()), Some("About"));
+        let keys: Vec<egui::Key> = (1..=10).map(key_for).collect();
+        assert_eq!(keys.len(), 10, "one key per reachable digit");
+        for (index, key) in keys.iter().enumerate() {
+            assert!(
+                !keys[..index].contains(key),
+                "two pages share {key:?}, so one of them has no key"
+            );
         }
     }
 }

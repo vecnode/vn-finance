@@ -1331,6 +1331,30 @@ mod tests {
     }
 
     #[test]
+    fn every_open_question_in_the_pack_is_also_written_down_in_the_repository()
+    -> Result<(), Box<dyn std::error::Error>> {
+        // The window no longer prints the pack's `todo`: twenty-one paragraphs about what
+        // was read and what was not buried the law that *is* settled, on the one page
+        // whose job is to show it. They are maintainer material, so they live in
+        // `PENDENTES.md` — and this test is what keeps the file from drifting away from
+        // the pack it transcribes.
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("PENDENTES.md");
+        let document = std::fs::read_to_string(&path)?;
+        let pack = loaded()?;
+        for (index, entry) in pack.pack.todo.iter().enumerate() {
+            assert!(
+                document.contains(entry.as_str()),
+                "PENDENTES.md is missing todo entry {}: {entry}",
+                index + 1
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
     fn every_embedded_pack_declares_the_year_the_registry_files_it_under() -> Result<(), PackError> {
         // The registry's year is what the interface says the pack covers before it has
         // read the file. If a JSON file is dropped into the wrong slot, the file wins —

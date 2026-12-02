@@ -11,6 +11,7 @@ pub mod definicoes;
 pub mod diagnostico;
 pub mod irs;
 pub mod iva;
+pub mod obligation;
 pub mod painel;
 pub mod profile;
 pub mod receipt_form;
@@ -80,6 +81,11 @@ pub enum Action {
     CloseReceipt,
     /// Draw the window in another palette, and remember the choice.
     SetTheme(vnf_store::settings::Theme),
+    /// Open one obligation's detail: its legal basis, its sources and what to keep.
+    OpenObligation {
+        /// The instance id.
+        id: String,
+    },
 }
 
 /// The page a person reaches when the figures they asked for need a profile.

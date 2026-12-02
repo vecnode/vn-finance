@@ -173,7 +173,12 @@ pub fn show(ctx: &egui::Context, form: &mut Form) -> Option<Action> {
     }
     let mut action = None;
     let palette = theme::palette(ctx);
-    let response = egui::Modal::new(egui::Id::unique("receipt-form")).show(ctx, |ui| {
+    // The same 28 × 24 padding as the profile form: a modal is a document, not a menu,
+    // and text against its border reads as a pop-up. Built as its own binding so the
+    // closure body keeps the indentation the rest of the file already has.
+    let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(egui::Margin::symmetric(28, 24));
+    let modal = egui::Modal::new(egui::Id::unique("receipt-form")).frame(frame);
+    let response = modal.show(ctx, |ui| {
         ui.set_width(680.0);
         widgets::section(
             ui,

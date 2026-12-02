@@ -14,9 +14,10 @@ are the answers.
 
 The window draws in the light palette or the dark one, and the choice is a preference:
 it is made on **Definições**, stored in the vault (`settings.json`), and read back by the
-next launch. `theme::apply` sets the egui *theme preference* as well as the visuals, so
-the desktop's own dark mode cannot repaint a window that was asked to stay white — or
-the reverse.
+next launch. **Dark is the default** — it is the window's own choice, not the desktop's,
+so a new vault opens dark on a light machine and stays dark on a dark one until somebody
+chooses otherwise. `theme::apply` sets the egui *theme preference* as well as the visuals,
+so the desktop's own mode cannot repaint a window that was asked to be the other one.
 
 Both palettes are measured by the same tests: 4.5:1 for every text pair and 3:1 for a
 control boundary and the scroll bar (`theme::tests` fails the build if a pair is added
@@ -140,6 +141,13 @@ They were five cards side by side, which read as five competing headlines, squee
 labels into each other on a narrow window, and put the shorter answers under longer
 questions.
 
+**Four figures or fewer take two rows, two to a row** (`widgets::kpi_grid`, on Faturas
+emitidas): the same vocabulary — label, sentence, provenance, figure — inside one block
+whose hairlines form a cross. The figure sits at the top right *beside* the words, not
+under them: stacked, each tile was four lines tall and two rows of them were as tall as
+the four rows the grid replaced. It keeps its natural width, so a seven-figure sum
+narrows the label column instead of wrapping the money.
+
 ## Small vocabulary
 
 - **chip** — a filter or a choice, clickable, 24 points high.
@@ -154,9 +162,18 @@ questions.
 
 ## Dialogs
 
-A modal — the profile form, the PDF import — is a form, not a menu: it carries 28 × 24
-points of inner padding, so the text is never against the border, and it is the only place
-the window uses a shadow.
+A modal — the profile form, the PDF import, an obligation's detail — is a form, not a
+menu: it carries 28 × 24 points of inner padding, so the text is never against the border,
+and it is the only place the window uses a shadow. A long title in one wraps: a label in a
+horizontal row does not, which is why `section` lays a title with no hint beside it as a
+vertical label.
+
+The **obligation detail** (opened from an agenda row's title, which is a link) is the one
+place the citation layer is shown for a single obligation: every article, each cited
+source with the state of its local copy, the documents to keep, what the pack flags, and
+the penalty. It scrolls its body under a fixed header and footer, so the buttons stay
+reachable on the smallest window, and it reads the model rather than a copy taken when it
+opened.
 
 ## What the window does not do
 

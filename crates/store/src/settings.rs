@@ -13,13 +13,17 @@
 use serde::{Deserialize, Serialize};
 
 /// Which palette the window draws in.
+///
+/// **Dark is the default.** It is the window's own choice, not the desktop's: a new
+/// vault opens dark on a light machine and stays dark on a dark one, until somebody
+/// chooses otherwise on the Definições page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
-    /// The white window the application has always been.
-    #[default]
+    /// The white window.
     Light,
     /// The dark palette, held at the same contrast floor as the light one.
+    #[default]
     Dark,
 }
 
@@ -45,10 +49,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_settings_file_without_a_theme_reads_as_the_light_window() {
+    fn a_settings_file_without_a_theme_reads_as_the_dark_window() {
         let settings: Settings = serde_json::from_str("{}").unwrap_or_default();
-        assert_eq!(settings.theme, Theme::Light);
-        assert!(!settings.theme.is_dark());
+        assert_eq!(settings.theme, Theme::Dark);
+        assert!(settings.theme.is_dark());
     }
 
     #[test]

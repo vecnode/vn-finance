@@ -13,17 +13,14 @@ name: CI
 # runs on Windows, the same code type-checks for the other two, and a contributor on
 # either platform can run `cargo xtask ci` themselves — which is the same command.
 #
-# `main` ships and `dev` is where work happens: a push to `dev` deliberately runs no
-# CI, so a work-in-progress commit costs nothing. A pull request into `main` runs the
-# gate, and `main` is protected: pull requests only, no force pushes, no deletions. A
-# `v*` tag runs the release workflow, which calls this file first.
+# `main` ships and `dev` is where work happens, and the gate runs **once per change**: on
+# the pull request that brings it to `main`. A push to `main` does not run it a second
+# time, because the merge is a rebase — `main` moves to exactly the commit the pull
+# request already tested — and branches, including `dev`, run nothing at all. A `v*` tag
+# is the one deliberate exception: the release workflow calls this file through
+# `workflow_call`, so the tree that is published is built and tested by the same gate
+# before anything is attached to a release.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'assets/design/**'
   pull_request:
     paths-ignore:
       - '**.md'

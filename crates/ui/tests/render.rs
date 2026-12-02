@@ -61,6 +61,32 @@ fn draw_with(
     shapes
 }
 
+/// How many times one frame asks the native window for a theme, with or without focus.
+///
+/// The title bar is the one surface the window does not paint, so the only thing a
+/// headless test can see of it is the commands the frame sends the window.
+fn theme_commands(app: &mut App, ctx: &egui::Context, focused: bool) -> usize {
+    vnf_ui::theme::apply(ctx, app.theme().is_dark());
+    let input = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 900.0))),
+        focused,
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |ui| app.draw(ui));
+    output.textures_delta.clear();
+    output
+        .viewport_output
+        .remove(&egui::ViewportId::ROOT)
+        .map(|viewport| {
+            viewport
+                .commands
+                .iter()
+                .filter(|command| matches!(command, egui::ViewportCommand::SetTheme(_)))
+                .count()
+        })
+        .unwrap_or(0)
+}
+
 /// How many passes a window needs before its layout stops moving.
 ///
 /// A panel starts from its default size and takes the size its content asked for on the
@@ -403,6 +429,69 @@ fn the_header_is_the_title_and_the_subtitle_and_nothing_else() -> Result<(), Pro
     assert!(
         texts.iter().any(|text| text == "Perfil"),
         "the rail lost its profile button: {texts:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_window_tells_its_title_bar_the_palette_again_once_it_is_up() -> Result<(), Problem> {
+    // The native title bar is the one surface this window does not paint. egui's theme
+    // command travels with the first frame and, on Windows, arrives while the window is
+    // still coming up: the title takes the palette and the caption does not, so a dark
+    // window on a light desktop opens with a white title on a white bar. The window owes
+    // the title bar one more message, once it is up — and only one.
+    let dir = tempfile::tempdir()?;
+    seeded(dir.path())?;
+    let mut app = app_for(dir.path())?;
+    let ctx = egui::Context::default();
+
+    // The first frame: egui's own command, the one that is too early. The window asks for
+    // the frame that can repair the caption, and says nothing itself.
+    assert_eq!(
+        theme_commands(&mut app, &ctx, true),
+        1,
+        "the first frame is egui's"
+    );
+    // The window is up: one more, in the palette the vault holds.
+    assert_eq!(
+        theme_commands(&mut app, &ctx, true),
+        1,
+        "the second frame is the window's"
+    );
+    // And then nothing: a command per frame would be a command per frame forever.
+    assert_eq!(theme_commands(&mut app, &ctx, true), 0, "told once");
+    Ok(())
+}
+
+#[test]
+fn the_window_tells_its_title_bar_the_palette_on_the_first_frame_it_has_focus() -> Result<(), Problem> {
+    // A window that opens behind another one is not the active one, and the caption that
+    // goes wrong is the active caption: the message waits for the frame that brings focus
+    // rather than being spent while inactive.
+    let dir = tempfile::tempdir()?;
+    seeded(dir.path())?;
+    let mut app = app_for(dir.path())?;
+    let ctx = egui::Context::default();
+
+    assert_eq!(
+        theme_commands(&mut app, &ctx, false),
+        1,
+        "the first frame is egui's"
+    );
+    assert_eq!(
+        theme_commands(&mut app, &ctx, false),
+        0,
+        "inactive: nothing to repaint"
+    );
+    assert_eq!(
+        theme_commands(&mut app, &ctx, true),
+        1,
+        "focus arrives, and the window says it"
+    );
+    assert_eq!(
+        theme_commands(&mut app, &ctx, true),
+        0,
+        "told once, not once per focus"
     );
     Ok(())
 }

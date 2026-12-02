@@ -344,6 +344,48 @@ pub fn is_dark(ctx: &Context) -> bool {
     matches!(ctx.theme(), egui::Theme::Dark)
 }
 
+/// Tell the native title bar the palette once the window is up, if it still has to hear
+/// it.
+///
+/// egui sends `ViewportCommand::SetTheme` with the first frame, and on Windows that
+/// message arrives while the window is still coming up: it reaches the *title* and not
+/// the *caption*. A dark window on a light desktop therefore opens with a white title on
+/// a white bar — an unreadable top bar that only comes right when the palette is chosen
+/// again by hand or focus leaves and returns. That is egui's first-frame timing rather
+/// than a palette mistake: the same command, sent once the window is up and focused,
+/// repaints the caption, and Windows keeps it in step from there.
+///
+/// So: not on the first frame, which is the frame that is already too early; and not
+/// while the window is inactive, because the caption that goes wrong is the active one —
+/// the frame that brings focus brings this call with it. The record that the window has
+/// heard it is a value in the context, so the count is one message per window: the
+/// window is the thing that forgets it, when it closes.
+///
+/// It runs on every platform rather than inside a `cfg!(windows)`: `SetTheme` with the
+/// palette already in force changes nothing where the title bar is not a Windows one, and
+/// a target gate would leave a test on this machine unable to see the command.
+pub fn refresh_window_theme(ctx: &Context) {
+    let told = egui::Id::unique("vn-finance/title-bar-theme");
+    if ctx.data(|data| data.get_temp::<bool>(told).unwrap_or(false)) {
+        return;
+    }
+    if ctx.cumulative_frame_nr() == 0 {
+        // Still the frame egui's own command travels with. Ask for the one that can
+        // make the difference.
+        ctx.request_repaint();
+        return;
+    }
+    if !ctx.input(|input| input.focused) {
+        return;
+    }
+    ctx.data_mut(|data| data.insert_temp(told, true));
+    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(if is_dark(ctx) {
+        egui::SystemTheme::Dark
+    } else {
+        egui::SystemTheme::Light
+    }));
+}
+
 /// A card's corner radius.
 #[must_use]
 pub fn radius() -> CornerRadius {
@@ -527,5 +569,84 @@ mod tests {
         // Everything else is identical, which is what stops two scales drifting.
         assert_eq!(page.get(&TextStyle::Body), dialog.get(&TextStyle::Body));
         assert_eq!(page.get(&TextStyle::Small), dialog.get(&TextStyle::Small));
+    }
+
+    /// One frame of a window: the themes it asks the native title bar for, in order.
+    fn frame(ctx: &Context, focused: bool, refreshing: bool) -> Vec<egui::SystemTheme> {
+        let input = egui::RawInput {
+            focused,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            if refreshing {
+                refresh_window_theme(ui.ctx());
+            }
+        });
+        output.textures_delta.clear();
+        output
+            .viewport_output
+            .remove(&egui::ViewportId::ROOT)
+            .map(|viewport| {
+                viewport
+                    .commands
+                    .iter()
+                    .filter_map(|command| match command {
+                        egui::ViewportCommand::SetTheme(theme) => Some(*theme),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn the_title_bar_hears_the_palette_again_once_the_window_is_up() {
+        // The command egui sends with the first frame lands while the window is coming
+        // up, and Windows colours the title with it but not the caption. The window says
+        // it once more on the next frame, when it is up — and never again.
+        let asked = Context::default();
+        apply(&asked, true);
+        assert_eq!(frame(&asked, true, true), [egui::SystemTheme::Dark], "too early");
+        assert_eq!(frame(&asked, true, true), [egui::SystemTheme::Dark], "up: told");
+        assert_eq!(frame(&asked, true, true), [], "and it was the only one owed");
+        assert_eq!(frame(&asked, true, true), [], "not a command per frame");
+
+        // The control: without the second message the title bar would only ever hear the
+        // one that arrives too early, which is the bug.
+        let quiet = Context::default();
+        apply(&quiet, true);
+        assert_eq!(frame(&quiet, true, false), [egui::SystemTheme::Dark]);
+        assert_eq!(frame(&quiet, true, false), [], "and that is all it would hear");
+    }
+
+    #[test]
+    fn the_title_bar_is_told_its_palette_on_the_first_frame_the_window_has_focus() {
+        // An inactive window needs no repaint, so it is not told; the frame that brings
+        // focus brings the message with it. Otherwise the second message would be spent
+        // on a caption that is not the active one.
+        let ctx = Context::default();
+        apply(&ctx, true);
+        assert_eq!(frame(&ctx, false, true), [egui::SystemTheme::Dark]);
+        assert_eq!(frame(&ctx, false, true), [], "inactive: nothing to repaint");
+        assert_eq!(
+            frame(&ctx, true, true),
+            [egui::SystemTheme::Dark],
+            "focus arrives"
+        );
+        assert_eq!(frame(&ctx, true, true), [], "once, not once per focus");
+    }
+
+    #[test]
+    fn the_title_bar_is_told_the_palette_in_force_rather_than_the_dark_one() {
+        // A light window on a dark desktop has the same bug mirrored — a dark title on a
+        // dark caption — so the second message has to carry the palette that is on.
+        let ctx = Context::default();
+        apply(&ctx, false);
+        assert_eq!(frame(&ctx, false, true), [egui::SystemTheme::Light]);
+        assert_eq!(
+            frame(&ctx, true, true),
+            [egui::SystemTheme::Light],
+            "light, not dark"
+        );
     }
 }

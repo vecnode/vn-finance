@@ -226,13 +226,15 @@ impl App {
     /// Build the window from an open session.
     #[must_use]
     pub fn new(cc: &eframe::CreationContext<'_>, session: Session, today: &str, year: i64) -> Self {
-        // The palette the vault says, before the first frame: the default is dark, so a
-        // window that opened white and then switched would flash — and on a vault whose
-        // owner chose light, a dark first frame is the one wrong guess that costs a blink
-        // rather than a stare at the wrong window.
-        theme::apply(&cc.egui_ctx, vnf_store::settings::Theme::default().is_dark());
+        // The palette the vault says, before the first frame. The model is read here — it
+        // does not need a window — so the window opens in the theme its owner chose
+        // instead of guessing the default and repainting: a guess flashes the wrong
+        // palette at every launch of a light window, and the first frame is also the one
+        // whose title-bar message is the hardest to correct.
         let mut app = Self::build(session, today, year);
-        app.applied_theme = Some(vnf_store::settings::Theme::default());
+        let theme = app.theme();
+        theme::apply(&cc.egui_ctx, theme.is_dark());
+        app.applied_theme = Some(theme);
         app
     }
 
@@ -259,8 +261,8 @@ impl App {
         app
     }
 
-    /// The palette the window is drawing in: the vault's choice, or the light window
-    /// before the model has been read.
+    /// The palette the window is drawing in: the vault's choice, or the default (the dark
+    /// window) when the model could not be read at all.
     ///
     /// Public because a render test has to install the same palette on the context it
     /// lends the window: egui's style is per context, and a test that drew the window on
@@ -811,14 +813,19 @@ impl App {
     /// honestly assert about a layout.
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        // What the vault says the window should look like. Before the first model there
-        // is no answer, and the light palette is what the context already holds.
+        // What the vault says the window should look like. Without a model there is no
+        // answer, and the default is what the context already holds.
         let wanted = self.theme();
         if self.applied_theme != Some(wanted) {
             theme::apply(&ctx, wanted.is_dark());
             self.applied_theme = Some(wanted);
         }
         let palette = theme::palette(&ctx);
+
+        // The title bar is the one surface egui does not paint, and on Windows the theme
+        // message that travels with the first frame reaches its title but not its
+        // caption: see `theme::refresh_window_theme`.
+        theme::refresh_window_theme(&ctx);
 
         // One upload per window, on the first frame: a texture lives as long as its
         // handle, and the header paints this one on every frame after.
@@ -1061,7 +1068,7 @@ impl Counters {
 pub struct Failure {
     message: String,
     today: String,
-    /// See [`App::theme_applied`]: the refusal window is white too.
+    /// Whether the light palette has been applied: the refusal window is white too.
     theme_applied: bool,
 }
 
@@ -1094,6 +1101,7 @@ impl Failure {
             theme::apply(&ctx, false);
             self.theme_applied = true;
         }
+        theme::refresh_window_theme(&ctx);
         let palette = theme::palette(&ctx);
         egui::CentralPanel::default()
             .frame(

@@ -25,11 +25,16 @@ that does not). The dark palette used to live in the file unrendered, kept hones
 those tests; now that a person can select it, it is rendered on every page and on the
 forms as well.
 
-One thing the application cannot do is paint the **window title bar**: in eframe 0.37 the
-native backend ignores a theme command, and the title bar follows the operating system's
-app mode rather than this setting. A dark window on a light desktop therefore has a light
-strip above it. That is chrome the OS owns, and it is written here so nobody goes looking
-for a bug in the palette.
+The **window title bar** is the one piece of chrome the application draws no pixels on, and
+it takes the palette too: `theme::apply` sets the theme preference, and egui tells the
+native window, so a dark window has a dark title bar on a light desktop. The message that
+travels with the *first* frame arrives while the window is still coming up, though, and
+Windows applies it to the title and not to the caption — a white title on a white bar until
+the palette is chosen again by hand. So the window says it once more, on the first frame it
+draws while it is up and focused (`theme::refresh_window_theme`), and that is what makes the
+top bar readable from the moment the window opens. It is written here because it is the one
+colour in the window that does not come from the palette being painted: it comes from the
+palette being *reported*.
 
 ## Type
 

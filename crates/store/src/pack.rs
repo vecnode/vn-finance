@@ -27,8 +27,16 @@ use vnf_core::types::LoadedPack;
 
 use crate::location::Env;
 
-/// The folder that holds `<jurisdiction>/<year>.json`.
+/// The folder that holds `<jurisdiction>/<year>.json`, beside the binary.
+///
+/// It is `rules/` in the release archive. In the repository the same data lives under
+/// `assets/rules/`, which is where the source tree is searched; the folder *shipped
+/// beside the executable* keeps the short name, because that is the path the release
+/// notes, the search order and anybody's own pack folder already use.
 pub const PACK_DIR: &str = "rules";
+
+/// The folder that holds the packs in the repository itself.
+const REPO_PACK_DIR: &str = "assets";
 
 /// The optional variable that points at a pack file, or at a folder holding one.
 ///
@@ -50,7 +58,7 @@ pub enum PackOrigin {
     Env,
     /// `rules/` in the folder the binary runs from — the release archive's layout.
     Beside,
-    /// `rules/` in the repository, when running out of `target/`.
+    /// `assets/rules/` in the repository, when running out of `target/`.
     SourceTree,
     /// The pack compiled into the binary.
     Embedded,
@@ -101,7 +109,7 @@ pub struct PackSearch<'a> {
 ///
 /// A base that names a `.json` file is taken as the pack itself — that is what
 /// `VN_FINANCE_RULES=C:\packs\2027.json` has to mean. Anything else is a folder
-/// holding `pt/`, so the same variable can point at a checkout's `rules/`.
+/// holding `pt/`, so the same variable can point at a checkout's `assets/rules/`.
 fn candidate_path(base: &Path, year: i64) -> PathBuf {
     if base
         .extension()
@@ -112,12 +120,12 @@ fn candidate_path(base: &Path, year: i64) -> PathBuf {
     base.join(JURISDICTION_DIR).join(format!("{year}.json"))
 }
 
-/// `rules/` in the repository, when the binary is running out of `target/`.
+/// `assets/rules/` in the repository, when the binary is running out of `target/`.
 ///
 /// The check is the shape of the path, not a guess about its contents: a development
 /// build lives in `target/<profile>/`, and an installed one does not. That keeps an
-/// installed binary from reading a `rules/` folder two levels above wherever it was
-/// put — a folder it does not own and did not ship.
+/// installed binary from reading a pack folder two levels above wherever it was put — a
+/// folder it does not own and did not ship.
 fn source_tree_pack_dir(exe_dir: &Path) -> Option<PathBuf> {
     let profile_dir = exe_dir.file_name()?;
     let target = exe_dir.parent()?;
@@ -125,7 +133,7 @@ fn source_tree_pack_dir(exe_dir: &Path) -> Option<PathBuf> {
         return None;
     }
     let root = target.parent()?;
-    let rules = root.join(PACK_DIR);
+    let rules = root.join(REPO_PACK_DIR).join(PACK_DIR);
     if rules.is_dir() { Some(rules) } else { None }
 }
 
@@ -305,7 +313,13 @@ mod tests {
         let dir = TempDir::new()?;
         let target = dir.path().join("target").join("debug");
         fs::create_dir_all(&target)?;
-        write_pack(&dir.path().join(PACK_DIR), 2026, &pack_text()?)?;
+        // The repository keeps the pack under `assets/`; the folder shipped beside the
+        // binary is the one that keeps the short name.
+        write_pack(
+            &dir.path().join(REPO_PACK_DIR).join(PACK_DIR),
+            2026,
+            &pack_text()?,
+        )?;
         let env = Env::for_test(&[], true);
 
         let resolution = resolve_pack(2026, &search(&env, Some(&target)))?;

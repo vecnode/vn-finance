@@ -1,10 +1,10 @@
 //! The shipped pack, checked against the shipped corpus.
 //!
 //! Every other test in `sources` uses a page written for it. This one uses the two
-//! artefacts that actually ship: `rules/pt/2026.json` and the documents under
-//! `rules/pt/sources/`. It is the test that fails when a quote was transcribed wrong,
-//! when a document was re-fetched and its hash moved, or when a source was bound to a
-//! file that is not in the folder — the three ways the evidence layer goes quietly
+//! artefacts that actually ship: `assets/rules/pt/2026.json` and the documents under
+//! `assets/rules/pt/sources/`. It is the test that fails when a quote was transcribed
+//! wrong, when a document was re-fetched and its hash moved, or when a source was bound
+//! to a file that is not in the folder — the three ways the evidence layer goes quietly
 //! wrong.
 //!
 //! It reads the repository, which is not something the domain does; it is a test of an
@@ -22,11 +22,19 @@ fn repo_root() -> PathBuf {
 }
 
 fn pack_path() -> PathBuf {
-    repo_root().join("rules").join("pt").join("2026.json")
+    repo_root()
+        .join("assets")
+        .join("rules")
+        .join("pt")
+        .join("2026.json")
 }
 
 fn corpus_dir() -> PathBuf {
-    repo_root().join("rules").join("pt").join("sources")
+    repo_root()
+        .join("assets")
+        .join("rules")
+        .join("pt")
+        .join("sources")
 }
 
 /// The corpus as the store would read it: every file, keyed by its name.

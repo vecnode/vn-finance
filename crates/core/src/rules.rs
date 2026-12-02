@@ -40,7 +40,7 @@ use crate::types::{
 /// One rule pack compiled into the binary.
 ///
 /// The pack is data and a year is a file, so a year is one entry in
-/// [`EMBEDDED_PACKS`] and one JSON file under `rules/pt/`. No code names a year:
+/// [`EMBEDDED_PACKS`] and one JSON file under `assets/rules/pt/`. No code names a year:
 /// before this existed, `include_str!` spelled `2026` in its own path and shipping
 /// 2027 meant editing Rust.
 pub struct EmbeddedPack {
@@ -60,7 +60,7 @@ pub struct EmbeddedPack {
 pub const EMBEDDED_PACKS: &[EmbeddedPack] = &[EmbeddedPack {
     year: 2026,
     label: EMBEDDED_LABEL,
-    text: include_str!("../../../rules/pt/2026.json"),
+    text: include_str!("../../../assets/rules/pt/2026.json"),
 }];
 
 /// The jurisdiction the only supported pack describes.

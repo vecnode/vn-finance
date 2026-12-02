@@ -47,7 +47,7 @@ pub struct CorpusLoad {
 
 impl CorpusLoad {
     /// A load that looked nowhere: what a pack compiled into the binary gets when no
-    /// `rules/pt/sources` folder is found either.
+    /// `sources/` folder beside it is found either.
     #[must_use]
     pub fn none() -> Self {
         Self::default()

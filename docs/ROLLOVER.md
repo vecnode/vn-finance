@@ -18,7 +18,7 @@ cargo xtask rules scaffold --from 2026 --to 2027 [--on YYYY-MM-DD] [--force]
 cargo xtask rules diff 2026 2027
 ```
 
-`scaffold` writes `rules/pt/2027.json` from the 2026 pack and **validates it before
+`scaffold` writes `assets/rules/pt/2027.json` from the 2026 pack and **validates it before
 writing** — a pack that the loader would reject never reaches the disk. `diff` compares
 two packs and prints what moved; it is the same function the Regras page shows, so the
 window and the terminal cannot disagree.
@@ -50,7 +50,7 @@ carried forward is a rule **not** confirmed.
 4. **Re-check every constant.** The IAS moves every year (a *Portaria*), and the
    coefficients, ceilings and rates are worth re-reading even when nobody expects them
    to move. Each change goes in the pack with the source that states it.
-5. **Collect the new documents** into `rules/pt/sources/`, add `file` and `sha256` to
+5. **Collect the new documents** into `assets/rules/pt/sources/`, add `file` and `sha256` to
    the source, and quote the sentence each figure rests on as a `passages[]` entry.
    `fetch.json` records the retrieval; the README there explains what may be
    redistributed.

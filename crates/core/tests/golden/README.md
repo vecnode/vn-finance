@@ -46,7 +46,7 @@ question to answer is "which of the two is wrong", not "update the fixture".
 `rules.json` and `calendar.json` are not only a record of the port: they are a record of
 the **pack that shipped beside it**. `rules.json` pins the pack's checksum, its version,
 its summary and its whole `todo`; `calendar.json` pins a digest over every field of every
-agenda instance. Any edit to `rules/pt/*.json` moves them — a quoted passage, a corrected
+agenda instance. Any edit to `assets/rules/pt/*.json` moves them — a quoted passage, a corrected
 date, the yearly rollover — and the generator above no longer exists.
 
 For those two there is a second, narrower tool, next to the assertions it rewrites:

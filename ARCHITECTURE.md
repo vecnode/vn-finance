@@ -31,7 +31,7 @@ engine beside it.
 Two mechanisms keep it true:
 
 1. **The pack is the only place the law is written down.** Rates, ceilings,
-   deadlines and coefficients live in `rules/pt/2026.json`, compiled into the
+   deadlines and coefficients live in `assets/rules/pt/2026.json`, compiled into the
    binary. A function that needs a rate calls `constant_bp(pack, &["iva", "rates",
    "normal"])`, and a missing value makes the calculation refuse rather than
    default.
@@ -48,8 +48,8 @@ into three layers, and keeping them apart is what decides where a change goes.
 
 | Layer | The question it answers | Where it lives | How it arrives |
 | --- | --- | --- | --- |
-| **Computable law** | which rate, which ceiling, on which day | `rules/pt/<year>.json` | read from `rules/` beside the binary, with the newest year compiled in as the fallback |
-| **Evidence** | where is that written, in which article, and has the page moved since | `rules/pt/sources/` | a folder beside the binary, content-addressed by SHA-256 |
+| **Computable law** | which rate, which ceiling, on which day | `assets/rules/pt/<year>.json` | read from `rules/` beside the binary, with the newest year compiled in as the fallback |
+| **Evidence** | where is that written, in which article, and has the page moved since | `assets/rules/pt/sources/` | a folder beside the binary, content-addressed by SHA-256 |
 | **Update** | what changed between two years, and who confirmed it | `cargo xtask rules` | a reviewed diff, never a runtime fetch |
 
 The evidence layer is built. At startup the store reads the `sources/` folder beside
@@ -93,7 +93,7 @@ Three rules follow, and they are not negotiable:
 
 1. **The pack is the only place the law is computable.** Rates, ceilings and
    deadline shapes are data. A missing value makes the calculation refuse; it is
-   never defaulted, and a rate literal outside `rules/` is a bug.
+   never defaulted, and a rate literal outside `assets/rules/` is a bug.
 2. **The evidence never feeds the computation.** A document in the corpus proves
    that a cited figure is in a source; it does not produce the figure. Deriving a
    rate from a *Portaria* would be a guess with a checksum, which is the failure
@@ -105,7 +105,7 @@ Three rules follow, and they are not negotiable:
 
 The pack's location is resolved **explicit before implicit**, the same discipline as
 the vault's (`location::resolve_vault_location`): `VN_FINANCE_RULES`, then `rules/`
-beside the executable — the release archive's layout — then `rules/` in the
+beside the executable — the release archive's layout — then `assets/rules/` in the
 repository when the binary is running out of `target/`, then the pack compiled in.
 The first candidate that validates wins and its origin is carried onto the model, so
 "embutido no binário" and "pasta junto ao programa" can never look the same. A file
@@ -202,7 +202,7 @@ where a machine can check them, and by review where it cannot.
 | European Portuguese, correctly accented | a mojibake audit over every source file |
 | Money is integer cents | the type is `i64` everywhere; there is no float in `money.rs`'s public surface |
 | Writes are append-only or atomic | `store::atomic`, and the vault has no other write path |
-| The pack is the only law | no rate literal outside `rules/pt/2026.json`; the model carries the values the forms need |
+| The pack is the only law | no rate literal outside `assets/rules/pt/2026.json`; the model carries the values the forms need |
 | The interface cannot write | `Action` → `App::perform` → session, and the model is rebuilt |
 
 `overflow-checks = true` is on in release, because a tax figure that silently wraps
@@ -264,14 +264,14 @@ parameters, which is what makes it testable without a temporary directory — an
 - **A new page**: `crates/ui/src/pages/`, an entry in `Page::ALL`, a branch in
   `App::content`. If it needs a number the model does not carry, the number
   belongs in `build_model`, not in the page.
-- **A new rule**: `rules/pt/<year>.json`, with a source. Then check that
+- **A new rule**: `assets/rules/pt/<year>.json`, with a source. Then check that
   `cargo xtask ci` still passes — the pack validator and the calendar fixtures
   will both have an opinion.
-- **A new year of law**: one JSON file. Dropping `rules/pt/2027.json` beside the
-  binary is enough for that machine; adding it to `EMBEDDED_PACKS` with
+- **A new year of law**: one JSON file in `assets/rules/pt/`. Dropping `rules/pt/2027.json`
+  beside the binary is enough for that machine; adding it to `EMBEDDED_PACKS` with
   `include_str!` makes it the fallback every build carries, and the registry test
   fails if the file and its registered year disagree.
-- **A source document**: a file under `rules/pt/sources/`, its `sha256` in the pack's
+- **A source document**: a file under `assets/rules/pt/sources/`, its `sha256` in the pack's
   `sources[]` entry, and one `passages[]` entry per sentence a rule relies on, quoted
   verbatim. The rule then names it in `citations`. `cargo xtask ci` fails if the hash
   moved or the quote is not in the copy, so a wrong transcription is a red build

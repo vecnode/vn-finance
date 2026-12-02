@@ -1,6 +1,6 @@
 # O que o pacote ainda não resolve
 
-Este ficheiro é a lista `todo` de [`rules/pt/2026.json`](rules/pt/2026.json), transcrita para
+Este ficheiro é a lista `todo` de [`assets/rules/pt/2026.json`](assets/rules/pt/2026.json), transcrita para
 ser lida fora da janela. É material de revisão para quem mantém o pacote de regras: cada
 entrada diz o que foi lido, o que ficou por confirmar e o que falta codificar. A partir de
 agora a aplicação **não** mostra esta lista na página *Regras & fontes*, onde ela enterrava

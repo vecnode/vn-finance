@@ -23,12 +23,12 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
-      - 'design/**'
+      - 'assets/design/**'
   pull_request:
     paths-ignore:
       - '**.md'
       - 'docs/**'
-      - 'design/**'
+      - 'assets/design/**'
   workflow_dispatch:
   workflow_call:
 

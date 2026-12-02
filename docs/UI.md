@@ -6,9 +6,9 @@ are for and why they are what they are, so a change to one of them is a decision
 can read rather than a number that drifted.
 
 The colours, spacing and type began as a transcription of the reviewed mockup in
-`design/`, and the four places the window deliberately differs from it are listed in
-`theme.rs`. Everything below is later than the mockup: the window was reviewed, and these
-are the answers.
+`assets/design/`, and the four places the window deliberately differs from it are listed
+in `theme.rs`. Everything below is later than the mockup: the window was reviewed, and
+these are the answers.
 
 ## Two palettes, one product
 

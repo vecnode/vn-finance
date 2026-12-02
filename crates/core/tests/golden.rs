@@ -47,7 +47,7 @@ type Problem = Box<dyn std::error::Error>;
 ///
 /// `rules.json` and `calendar.json` are a record of the pack that shipped when they were
 /// made: the pack's checksum and version, its summary and its whole `todo`, and a digest
-/// over every field of every agenda instance. Any change to `rules/pt/*.json` moves them
+/// over every field of every agenda instance. Any change to `assets/rules/pt/*.json` moves them
 /// — a quoted passage, a corrected date, next year's rollover — and the generator that
 /// first produced them (`tools/golden/emit.ts`, against the TypeScript core) is gone with
 /// that code. The re-baseline therefore lives here, beside the assertions it rewrites:

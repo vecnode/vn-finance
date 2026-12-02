@@ -93,8 +93,9 @@ branches and no backports.
 
 Two things are versioned separately from the code:
 
-- **the rule pack** (`rules/pt/2026.json`), which carries its own `packVersion`,
-  checksum and per-value provenance, and shows on the Regras & fontes page;
+- **the rule pack** (`assets/rules/pt/2026.json`, shipped as `rules/pt/2026.json` beside
+  the binary), which carries its own `packVersion`, checksum and per-value provenance,
+  and shows on the Regras & fontes page;
 - **the vault format**, which is the file layout under `~/.vn-finance`. It has not
   changed across the port from TypeScript to Rust, and a folder from the older
   implementation opens in this one unchanged.

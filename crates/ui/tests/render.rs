@@ -426,7 +426,7 @@ fn a_scaffolded_pack_shows_what_moved_since_the_one_compiled_in() -> Result<(), 
     let rules = dir.path().join("rules").join("pt");
     std::fs::create_dir_all(&rules)?;
     let shipped: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(repo_file("rules/pt/2026.json"))?)?;
+        serde_json::from_str(&std::fs::read_to_string(repo_file("assets/rules/pt/2026.json"))?)?;
     let next = vnf_core::rollover::scaffold(&shipped, 2027, "2026-12-01")?;
     std::fs::write(rules.join("2027.json"), serde_json::to_string_pretty(&next)?)?;
 
@@ -466,9 +466,9 @@ fn the_rules_page_reports_a_copy_that_verified_and_the_ones_that_are_missing() -
     seeded(dir.path())?;
     let rules = dir.path().join("rules").join("pt");
     std::fs::create_dir_all(rules.join("sources"))?;
-    std::fs::copy(repo_file("rules/pt/2026.json"), rules.join("2026.json"))?;
+    std::fs::copy(repo_file("assets/rules/pt/2026.json"), rules.join("2026.json"))?;
     std::fs::copy(
-        repo_file("rules/pt/sources/at-cirs-art60.html"),
+        repo_file("assets/rules/pt/sources/at-cirs-art60.html"),
         rules.join("sources").join("at-cirs-art60.html"),
     )?;
     let home = dir.path().display().to_string();

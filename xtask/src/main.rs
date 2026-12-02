@@ -156,8 +156,19 @@ fn pack_file(argument: &str) -> PathBuf {
     if argument.ends_with(".json") {
         PathBuf::from(argument)
     } else {
-        PathBuf::from("rules").join("pt").join(format!("{argument}.json"))
+        repo_pack_dir().join("pt").join(format!("{argument}.json"))
     }
+}
+
+/// The rule packs as the repository keeps them.
+///
+/// The folder *shipped beside the binary* is `rules/`; in the source tree the same data
+/// lives under `assets/`, so a checkout and an installed copy do not have to agree on
+/// where things sit, only on what the pack says.
+fn repo_pack_dir() -> PathBuf {
+    // `rules` is `vnf_store::pack::PACK_DIR`, the folder the *release* ships beside the
+    // binary; `xtask` does not link the store, and a path is not worth the dependency.
+    PathBuf::from("assets").join("rules")
 }
 
 /// One flag's value, and the index after it.
@@ -652,7 +663,7 @@ mod tests {
     fn a_year_names_the_pack_file_and_a_path_is_left_alone() {
         assert_eq!(
             pack_file("2027"),
-            PathBuf::from("rules").join("pt").join("2027.json")
+            PathBuf::from("assets").join("rules").join("pt").join("2027.json")
         );
         assert_eq!(pack_file("outro/2027.json"), PathBuf::from("outro/2027.json"));
     }

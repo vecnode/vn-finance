@@ -54,7 +54,8 @@ the corpus is worth having.
 F1 is built. For every source the pack **binds** — it carries a `file` and a
 `sha256` — the application does three things at startup:
 
-1. reads the stored bytes from `rules/pt/sources/`, beside the pack;
+1. reads the stored bytes from the `sources/` folder beside the pack — in the
+   repository `assets/rules/pt/sources/`, in a release `rules/pt/sources/`;
 2. hashes them and compares with the `sha256` in the pack, which is the only thing
    that notices a document that changed after it was read;
 3. extracts the text (tags stripped, entities decoded, whitespace collapsed) and

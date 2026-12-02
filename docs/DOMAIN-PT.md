@@ -387,5 +387,5 @@ and the agenda prints `?` beside anything that is not fully verified.
   <https://info.portaldasfinancas.gov.pt/pt/apoio_contribuinte/calendario_fiscal/Pages/obrigacoes.aspx>
 
 Retrieved 2026-09-20. Per-rule sources, with retrieval dates and a verification
-flag for each, are in `src/rules/pt/2026.json`; the research report, including
+flag for each, are in `assets/rules/pt/2026.json`; the research report, including
 every field left null and why, is `docs/research/2026-sources.md`.

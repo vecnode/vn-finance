@@ -38,6 +38,7 @@ use crate::documents::DocumentEntry;
 use crate::location::{VaultLocationSource, looks_like_vault};
 use crate::pack::{PackCandidate, PackOrigin};
 use crate::risk::{DataDirRisk, check_data_dir_risk};
+use crate::settings::Settings;
 use crate::vault::Vault;
 
 /// What this application never does, in one place, so the interface and the
@@ -245,8 +246,6 @@ pub struct RulesView {
     pub sources: Vec<SourceRow>,
     /// The obligations it declares, each with what its citations proved.
     pub obligations: Vec<RuleRow>,
-    /// What the maintainers know is unfinished.
-    pub todo: Vec<String>,
     /// How the evidence held up.
     pub corpus: CorpusView,
     /// What moved since the pack compiled into the binary, when another one is in use.
@@ -342,6 +341,13 @@ impl CorpusView {
 pub struct DashboardModel {
     /// Facts about the folder and the runtime.
     pub meta: DashboardMeta,
+    /// The window's own preferences — today, the theme it draws in.
+    ///
+    /// They travel in the model for the same reason everything else does: a page asks
+    /// for a change and the window rebuilds, so the chip that says "Escuro" is drawn
+    /// from what the vault holds rather than from a local toggle that could disagree
+    /// with it after a failed write.
+    pub settings: Settings,
     /// What the application never does.
     pub guarantees: Vec<String>,
     /// The rates a new invoice starts from.
@@ -386,6 +392,10 @@ pub fn build_model(vault: &Vault, config: &ModelConfig<'_>) -> Result<DashboardM
     let pack = &config.pack.pack;
     let profile = vault.load_profile()?;
     let invoices = vault.load_invoices()?;
+    // The window's own preference. A damaged file reads as the default rather than as an
+    // error: no figure on any page depends on it, and losing the agenda over a broken
+    // theme file would be the tail wagging the dog.
+    let settings = vault.load_settings().unwrap_or_default();
     let summary = summarise_pack(config.pack);
     // The evidence check is computed here, once, and carried: a page that recomputed
     // it, or worse decided what "verified" means, would be a second definition.
@@ -432,7 +442,14 @@ pub fn build_model(vault: &Vault, config: &ModelConfig<'_>) -> Result<DashboardM
     let reserve = estimate_reserve(pack, &invoices, &config.today, 2500, 3500);
 
     let stats = vault.describe()?;
-    let entries: Vec<VaultEntry> = vault.document_index()?.into_iter().map(vault_entry).collect();
+    // The archive reads the same way the ledger does: newest first, by the day the
+    // document was filed. The index is an append-only list, so its own order is the order
+    // things were archived — which stops being what a person wants to see the moment a
+    // document from last year is filed today. The sort is stable over a reversed list, so
+    // of two documents filed at the same instant the later-recorded one is on top.
+    let mut entries: Vec<VaultEntry> = vault.document_index()?.into_iter().map(vault_entry).collect();
+    entries.reverse();
+    entries.sort_by(|left, right| right.added_at.cmp(&left.added_at));
 
     // The ledger is append-only, so its own order is the order things were recorded —
     // which stops being an order the first time a document is registered late. The model
@@ -460,6 +477,7 @@ pub fn build_model(vault: &Vault, config: &ModelConfig<'_>) -> Result<DashboardM
 
     Ok(DashboardModel {
         meta,
+        settings,
         guarantees: GUARANTEES.iter().map(|line| (*line).to_owned()).collect(),
         defaults: DashboardDefaults {
             iva_normal_bp: constant_bp(pack, &["iva", "rates", "normal"]),
@@ -522,7 +540,6 @@ pub fn build_model(vault: &Vault, config: &ModelConfig<'_>) -> Result<DashboardM
                         .collect(),
                 })
                 .collect(),
-            todo: pack.todo.clone(),
             corpus: CorpusView {
                 root: config.corpus.root_display(),
                 notes: config.corpus.notes.clone(),
@@ -904,6 +921,49 @@ mod tests {
         );
         assert!(model.vault.files >= 2, "the document and the index");
         assert!(model.vault.bytes > 0);
+        Ok(())
+    }
+
+    #[test]
+    fn the_cofre_lists_the_newest_document_first() -> Result<(), Problem> {
+        // The archive is an append-only index, and a document from last year filed today
+        // must arrive at the top of the table rather than at the bottom of it.
+        let dir = tempfile::tempdir()?;
+        let vault = Vault::new(dir.path());
+        for (name, at) in [
+            ("antigo.pdf", "2026-01-10T09:00:00.000Z"),
+            ("recente.pdf", "2026-09-02T10:00:00.000Z"),
+            // Filed at the same instant as the previous one: the later-recorded wins.
+            ("seguinte.pdf", "2026-09-02T10:00:00.000Z"),
+        ] {
+            vault.add_document_bytes(
+                format!("%PDF {name}").as_bytes(),
+                name,
+                crate::documents::DocumentMeta::default(),
+                at,
+            )?;
+        }
+        let pack = load_embedded()?;
+        let model = build_model(&vault, &config(&pack))?;
+        let order: Vec<&str> = model
+            .vault
+            .entries
+            .iter()
+            .map(|entry| entry.file.as_str())
+            .collect();
+        assert_eq!(order.len(), 3);
+        assert!(
+            order[0].ends_with("seguinte.pdf"),
+            "the last document filed is on top: {order:?}"
+        );
+        assert!(
+            order[1].ends_with("recente.pdf"),
+            "then the one before it: {order:?}"
+        );
+        assert!(
+            order[2].ends_with("antigo.pdf"),
+            "the oldest is the last row: {order:?}"
+        );
         Ok(())
     }
 

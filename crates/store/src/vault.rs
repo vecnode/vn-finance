@@ -20,8 +20,10 @@ use crate::atomic::{
 };
 use crate::documents::{DocumentEntry, DocumentMeta, base_name, sanitise_document_name, stored_name};
 use crate::location::{
-    AUDIT_LOG, DOCUMENT_INDEX, DOCUMENTS_DIR, LEDGER_INVOICES, OBLIGATION_COMPLETIONS, PROFILE_FILE, absolute,
+    AUDIT_LOG, DOCUMENT_INDEX, DOCUMENTS_DIR, LEDGER_INVOICES, OBLIGATION_COMPLETIONS, PROFILE_FILE,
+    SETTINGS_FILE, absolute,
 };
+use crate::settings::Settings;
 use crate::{StoreError, io_error};
 
 /// One line of the audit log.
@@ -208,6 +210,33 @@ impl Vault {
     pub fn save_profile(&self, profile: &TaxProfile) -> Result<(), StoreError> {
         self.invalidate();
         write_typed(&self.path(PROFILE_FILE), profile)
+    }
+
+    /// The window's preferences, or the defaults when there are none.
+    ///
+    /// A file that is not JSON at all reads as the defaults rather than as an error:
+    /// nothing on a page depends on it, and refusing the whole vault over a damaged
+    /// preference would take the agenda away from someone who can fix it by choosing a
+    /// theme again. The next save replaces the file.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Io`] when the file exists and cannot be read.
+    pub fn load_settings(&self) -> Result<Settings, StoreError> {
+        let value = self.read_json(SETTINGS_FILE)?;
+        Ok(value
+            .and_then(|value| serde_json::from_value(value).ok())
+            .unwrap_or_default())
+    }
+
+    /// Replace the window's preferences.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Io`] when it cannot be written.
+    pub fn save_settings(&self, settings: &Settings) -> Result<(), StoreError> {
+        self.invalidate();
+        write_typed(&self.path(SETTINGS_FILE), settings)
     }
 
     /// The invoice ledger, in the order it was written.

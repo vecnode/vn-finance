@@ -10,15 +10,25 @@ The colours, spacing and type began as a transcription of the reviewed mockup in
 `theme.rs`. Everything below is later than the mockup: the window was reviewed, and these
 are the answers.
 
-## One palette, one window
+## Two palettes, one product
 
-White, and only white. There is no switch and no dark mode: `theme::apply(ctx, false)`
-sets the light palette and pins the theme preference to `Light`, so a desktop in dark mode
-cannot repaint the window on the next frame. The dark palette stays in `theme.rs` because
-the contrast tests measure it — a table of colours nobody checks rots.
+The window draws in the light palette or the dark one, and the choice is a preference:
+it is made on **Definições**, stored in the vault (`settings.json`), and read back by the
+next launch. `theme::apply` sets the egui *theme preference* as well as the visuals, so
+the desktop's own dark mode cannot repaint a window that was asked to stay white — or
+the reverse.
 
-Every text colour clears WCAG AA (4.5:1) on every surface it is used on, and the control
-boundaries clear 3:1. `theme::tests` fails the build if a pair is added that does not.
+Both palettes are measured by the same tests: 4.5:1 for every text pair and 3:1 for a
+control boundary and the scroll bar (`theme::tests` fails the build if a pair is added
+that does not). The dark palette used to live in the file unrendered, kept honest by
+those tests; now that a person can select it, it is rendered on every page and on the
+forms as well.
+
+One thing the application cannot do is paint the **window title bar**: in eframe 0.37 the
+native backend ignores a theme command, and the title bar follows the operating system's
+app mode rather than this setting. A dark window on a light desktop therefore has a light
+strip above it. That is chrome the OS owns, and it is written here so nobody goes looking
+for a bug in the palette.
 
 ## Type
 
@@ -33,15 +43,22 @@ boundaries clear 3:1. `theme::tests` fails the build if a pair is added that doe
 | `BODY_SMALL` | 12.5 | Secondary prose, a table's caption line. |
 | `CAPTION` | 12 | A note under something. |
 | `MICRO` | 11 | Uppercase, tracked: headings of tables, and labels of figures. |
-| `MONO` | 11.5 | Money in a table cell, dates, hashes. |
+| `MONO` | 11.5 | Identifiers, hashes and stored file names — values compared character by character. |
 
 Nothing is set below 11 points — the stylesheet this was ported from says so in its own
-header and then used 9.5 in six places. Numbers in a table are monospace so that columns
-of them line up digit for digit.
+header and then used 9.5 in six places.
+
+**Money is not set in the monospace face.** It was, on the argument that a column of
+figures lines up digit for digit; the effect was a table in two alphabets, where the
+number beside a client's name was smaller than the name and looked pasted in. A quantity
+is aligned by its right edge, and a table is read along its row, so money and dates take
+`BODY` like the rest of the row and a date gives up emphasis (the second ink) rather than
+size. Monospace is kept for what a person compares character by character: a hash, a
+source id, a stored file name.
 
 Consistency rule: a figure is never larger than the thing it is a figure *of*. If a number
 appears in a list with others it is `FIGURE_ROW`; if it is the page's answer it is
-`FIGURE`. A number never uses `BODY` — that is what a sentence is made of.
+`FIGURE`; if it is one value of a table row it is `BODY`, the size of the row it sits in.
 
 ## Layout
 
@@ -53,7 +70,9 @@ appears in a list with others it is `FIGURE_ROW`; if it is the page's answer it 
   because a tile reads at that size and needs no second piece of artwork for the theme
   (`assets/logo/BRAND.md`).
 - **The rail** lists the pages in three groups, ends with **Perfil**, and does not scroll.
-  It is 264 points wide. The privacy lines stay pinned at its foot.
+  It is 264 points wide. The privacy lines stay pinned at its foot. Eleven pages, ten
+  digits: `Ctrl+1…9` and `Ctrl+0` walk the first ten and the last one (About) is reached
+  from the rail — an omission that is written down in `app.rs` rather than discovered.
 - **A page starts with its own heading** — except where the window's header already states
   it, as on IVA, where the page would otherwise say "IVA" twice in two centimetres.
 - **A page is never wider than its column.** The window scrolls down and never sideways.
@@ -74,9 +93,11 @@ appears in a list with others it is `FIGURE_ROW`; if it is the page's answer it 
   (`the_scroll_bar_can_be_found`). It is the only sign that a page continues below the
   window, so it is chrome that has to be found rather than a faint grey that has to be
   looked for — the first version was 1.4:1 and read as absent.
-- **The window's minimum is 920 × 700.** The height is measured from the rail's own list
-  (`the_rail_fits_in_the_smallest_window`), not guessed: add a page and that test fails
-  before the eleventh button hides under the foot of the rail.
+- **The window opens at 1400 × 900** and its minimum is 920 × 740. The minimum's height is
+  measured from the rail's own list (`the_rail_fits_in_the_smallest_window`), not guessed:
+  add a page and that test fails before the twelfth button hides under the foot of the
+  rail. The start size is the other half of the same decision — at 1180 × 780 the widest
+  table dropped two columns and every page needed a scroll before its first row.
 - Page margins are 20 points (`CONTENT_MARGIN`); the content is capped at 1440 points on a
   very wide screen.
 
@@ -95,14 +116,18 @@ appears in a list with others it is `FIGURE_ROW`; if it is the page's answer it 
 - **Optional columns step out** (`Column::optional`) when keeping them would shrink every
   column past three quarters of its authored width. The invoices table drops IVA and
   Retenção on a small window; both are already in the figures above it.
-- Headings are `MICRO`, uppercase and tracked. Money is right-aligned and monospace.
-  Legal citations are clipped to one line with the rest on hover — a decree that amended
-  another decree three times is nine lines in a column with room for two.
+- Headings are `MICRO`, uppercase and tracked. Money is right-aligned, in the body face
+  and the row's own size; the figure a row adds up to is the same size in the strong
+  weight. Legal citations are clipped to one line with the rest on hover — a decree that
+  amended another decree three times is nine lines in a column with room for two.
 - **Rows are drawn in the order the model presents them**, never in the order the ledger
   recorded them. An append-only ledger's order is the order things were typed in, which
   stops being an order the first time a document is registered late: the invoices table
-  therefore reads newest first, and the page does not sort. A page that reordered rows
-  would disagree with every other page over the same list.
+  and the Cofre both therefore read newest first, and the pages do not sort. A page that
+  reordered a list it shows whole would disagree with every other page over the same list.
+  The one page that reorders is IVA: its card is a *subset* of the agenda, presented by
+  proximity to today, because the question there is "which declaration is nearest" and
+  not "what happens next in the year" — and the card's own heading says so.
 
 ## Figures are rows, not cards
 

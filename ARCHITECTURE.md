@@ -9,7 +9,7 @@ Four crates and a binary, and dependencies point one way:
 | Layer | Depends on | Owns |
 | --- | --- | --- |
 | `apps/vnfin` | all three | the clock, opening the vault, running the window |
-| `crates/ui` | `core`, `store` | the theme, the widgets, the ten pages, the forms — **Actions in, model out** |
+| `crates/ui` | `core`, `store` | the theme, the widgets, the eleven pages, the forms — **Actions in, model out** |
 | `crates/store` | `core` | the vault: locations, atomic writes, ledgers, the document index, the lock, and the view model |
 | `crates/core` | nothing of ours | the domain, with no I/O, no clock and no filesystem |
 

@@ -262,12 +262,11 @@ pub fn show(ui: &mut Ui, model: &DashboardModel) -> Option<Action> {
         },
     );
 
-    if !model.rules.todo.is_empty() {
-        ui.add_space(16.0);
-        widgets::section(ui, "O que o pacote ainda não resolve", None, None);
-        widgets::card(ui, |ui| widgets::notes(ui, Tone::Warn, &model.rules.todo));
-    }
-
+    // What the pack still has to settle is not on this page. It is maintainer material —
+    // twenty-one paragraphs about articles that were read and values that were not — and
+    // showing it to the person using the window buried the law that *is* settled under a
+    // wall of caveats. It lives in `PENDENTES.md` at the root of the repository, and
+    // `crates/core/src/rules.rs` fails the build if the two lists drift apart.
     ui.add_space(12.0);
     let normal = model
         .defaults

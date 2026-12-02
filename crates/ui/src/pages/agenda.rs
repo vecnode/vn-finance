@@ -142,12 +142,20 @@ pub fn show(ui: &mut Ui, model: &DashboardModel, filter: Filter, today: &str) ->
         |cells, instance| {
             cells.custom(|ui| status_pill(ui, instance.status));
             cells.custom(|ui| {
-                ui.label(
-                    egui::RichText::new(&instance.title)
-                        .size(theme::BODY)
-                        .strong()
-                        .color(theme::palette(ui.ctx()).text),
-                );
+                // The title is the way into the detail: every article, every source and
+                // the state of the copy behind it. A link rather than a button because the
+                // row already has one button in its last column, and a second "Ação" cell
+                // would take the width the obligation's own name needs.
+                let link = egui::Link::new(egui::RichText::new(&instance.title).size(theme::BODY).strong());
+                if ui
+                    .add(link)
+                    .on_hover_text("Base legal, fontes e documentos a guardar")
+                    .clicked()
+                {
+                    action = Some(Action::OpenObligation {
+                        id: instance.id.clone(),
+                    });
+                }
                 if !instance.period_label.is_empty() {
                     ui.label(
                         egui::RichText::new(&instance.period_label)
@@ -258,7 +266,7 @@ fn cells_nothing(ui: &mut Ui) {
 }
 
 /// The status pill for an instance.
-fn status_pill(ui: &mut Ui, status: InstanceStatus) {
+pub(crate) fn status_pill(ui: &mut Ui, status: InstanceStatus) {
     let (label, tone) = match status {
         InstanceStatus::Overdue => ("em atraso", Tone::Danger),
         InstanceStatus::DueSoon => ("a vencer", Tone::Warn),
@@ -281,7 +289,7 @@ fn verification_label(verification: Verification) -> &'static str {
 }
 
 /// Whether the person can still do something about it.
-fn is_actionable(status: InstanceStatus) -> bool {
+pub(crate) fn is_actionable(status: InstanceStatus) -> bool {
     matches!(
         status,
         InstanceStatus::Overdue | InstanceStatus::DueSoon | InstanceStatus::Future

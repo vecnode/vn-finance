@@ -89,21 +89,30 @@ pub fn accented_card<R>(ui: &mut Ui, tone: Tone, add: impl FnOnce(&mut Ui) -> R)
 /// `declaração periódica`, and a heading alone does not teach.
 pub fn section(ui: &mut Ui, title: &str, hint: Option<&str>, lead: Option<&str>) {
     let palette = palette(ui.ctx());
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(title)
-                .size(theme::SECTION_TITLE)
-                .strong()
-                .color(palette.text),
-        );
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if let Some(hint) = hint {
-                // Truncated rather than left to run: a hint long enough to be interesting
-                // is also long enough to push a narrow window sideways.
-                ui.add(Label::new(RichText::new(hint).size(theme::CAPTION).color(palette.text_3)).truncate());
-            }
-        });
-    });
+    let heading = RichText::new(title)
+        .size(theme::SECTION_TITLE)
+        .strong()
+        .color(palette.text);
+    // The title wraps *only* when it has no hint beside it: a label in a horizontal row
+    // is laid out on one line however narrow its column, which is how a long obligation
+    // name came out of the modal's own border. Alone, it is a vertical label and wraps.
+    match hint {
+        None => {
+            ui.label(heading);
+        }
+        Some(hint) => {
+            ui.horizontal(|ui| {
+                ui.label(heading);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    // Truncated rather than left to run: a hint long enough to be
+                    // interesting is also long enough to push a narrow window sideways.
+                    ui.add(
+                        Label::new(RichText::new(hint).size(theme::CAPTION).color(palette.text_3)).truncate(),
+                    );
+                });
+            });
+        }
+    }
     ui.add_space(4.0);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
     ui.painter()
@@ -411,6 +420,115 @@ pub fn kpi_rows(ui: &mut Ui, items: &[Kpi<'_>]) {
         });
 }
 
+/// The same figures, two to a row.
+///
+/// The vocabulary is [`kpi_rows`]' — a micro label, the sentence saying what the number
+/// counts, the line saying how it was arrived at, and the figure on the right — laid out
+/// as a grid so four figures take two rows instead of four. The block keeps its own
+/// border and its hairlines; what changes is that the rules are now a cross.
+///
+/// Inside a tile the figure sits at the top right, beside the words rather than under
+/// them: stacked, every tile was four lines tall and two rows of them were as tall as the
+/// four rows this replaces. The figure keeps its natural width so a seven-figure sum
+/// narrows the label column instead of wrapping the money.
+pub fn kpi_grid(ui: &mut Ui, items: &[Kpi<'_>]) {
+    let palette = palette(ui.ctx());
+    if items.is_empty() {
+        return;
+    }
+    /// Figures per row.
+    const COLUMNS: usize = 2;
+    /// The air between the two tiles of a row, where the vertical hairline goes.
+    ///
+    /// Wide enough that a figure ending at its tile's right edge does not read as
+    /// belonging to the tile across the rule.
+    const GUTTER: f32 = 28.0;
+    egui::Frame::new()
+        .fill(palette.surface)
+        .stroke(Stroke::new(1.0, palette.border))
+        .corner_radius(theme::radius())
+        .inner_margin(egui::Margin::symmetric(16, 4))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            for (row_index, row) in items.chunks(COLUMNS).enumerate() {
+                if row_index > 0 {
+                    let (rule, _) =
+                        ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
+                    ui.painter()
+                        .hline(rule.x_range(), rule.center().y, Stroke::new(1.0, palette.border));
+                }
+                ui.add_space(8.0);
+                let width =
+                    ((ui.available_width() - GUTTER * (COLUMNS - 1) as f32) / COLUMNS as f32).max(120.0);
+                // The cells are placed edge to edge and the gutter is added by hand, so
+                // the vertical rule lands in the middle of it rather than at the mercy of
+                // the item spacing between two children.
+                let response = ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    for (index, item) in row.iter().enumerate() {
+                        if index > 0 {
+                            ui.add_space(GUTTER);
+                        }
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(width, 0.0),
+                            Layout::top_down(Align::LEFT),
+                            |ui| {
+                                ui.set_min_width(width);
+                                ui.set_max_width(width);
+                                // The figure keeps its natural width at the right and the
+                                // words take what is left: a seven-figure sum pushes the
+                                // label column narrower instead of wrapping a money value,
+                                // and the tile stays three lines tall rather than four.
+                                ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
+                                    ui.spacing_mut().item_spacing.x = 10.0;
+                                    ui.label(
+                                        RichText::new(item.value)
+                                            .size(theme::FIGURE_ROW)
+                                            .strong()
+                                            .color(palette.text),
+                                    );
+                                    let words = ui.available_width();
+                                    ui.allocate_ui_with_layout(
+                                        Vec2::new(words, 0.0),
+                                        Layout::top_down(Align::LEFT),
+                                        |ui| {
+                                            ui.set_min_width(words);
+                                            ui.set_max_width(words);
+                                            micro_label(ui, item.label, palette.text_3);
+                                            if let Some(support) = item.support {
+                                                ui.add_space(2.0);
+                                                ui.label(
+                                                    RichText::new(support)
+                                                        .size(theme::BODY_SMALL)
+                                                        .color(palette.text_3),
+                                                );
+                                            }
+                                            if let Some(foot) = item.foot {
+                                                ui.add_space(1.0);
+                                                ui.label(
+                                                    RichText::new(foot)
+                                                        .size(theme::CAPTION)
+                                                        .color(palette.text_4),
+                                                );
+                                            }
+                                        },
+                                    );
+                                });
+                            },
+                        );
+                    }
+                });
+                let rect = response.response.rect;
+                if row.len() > 1 {
+                    let x = rect.left() + width + GUTTER / 2.0;
+                    ui.painter()
+                        .vline(x, rect.y_range(), Stroke::new(1.0, palette.border));
+                }
+                ui.add_space(10.0);
+            }
+        });
+}
+
 /// A dotted rule, which the design uses under a definition and inside a KPI's foot.
 fn dotted(ui: &Ui, rect: egui::Rect, colour: Color32) {
     let stroke = Stroke::new(1.0, colour);
@@ -465,9 +583,20 @@ pub struct Def<'a> {
 }
 
 /// The definition list the enquadramento uses: a fixed label column and dotted rules.
+///
+/// The rule is drawn *between* rows, never after the last one. A rule under the final
+/// row is an empty row: the card ends with a dotted line, six points of air and then its
+/// border, which reads as a fourth entry whose value failed to draw — the gap that made
+/// the IRS page look unfinished.
 pub fn defs(ui: &mut Ui, rows: &[Def<'_>]) {
     let palette = palette(ui.ctx());
-    for row in rows {
+    for (index, row) in rows.iter().enumerate() {
+        if index > 0 {
+            ui.add_space(6.0);
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
+            dotted(ui, rect, palette.border);
+            ui.add_space(6.0);
+        }
         ui.horizontal_top(|ui| {
             ui.allocate_ui_with_layout(Vec2::new(172.0, 0.0), Layout::top_down(Align::LEFT), |ui| {
                 // A definition list is a table with two columns: without the minimum the
@@ -491,10 +620,6 @@ pub fn defs(ui: &mut Ui, rows: &[Def<'_>]) {
                 },
             );
         });
-        ui.add_space(6.0);
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
-        dotted(ui, rect, palette.border);
-        ui.add_space(6.0);
     }
 }
 

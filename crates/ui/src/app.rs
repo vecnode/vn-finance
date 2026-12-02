@@ -210,6 +210,11 @@ pub struct App {
     receipt: receipt_form::Form,
     /// The profile form, and whether it is open.
     profile: profile::Form,
+    /// Which obligation's detail is open, by instance id.
+    ///
+    /// An id rather than a copy: the modal is drawn from the model on screen, so a date
+    /// that moves or a citation that is re-checked is shown as it is now.
+    obligation: Option<String>,
     /// The application mark, uploaded once on the first frame.
     ///
     /// It lives here rather than being uploaded where it is painted because a texture is
@@ -221,12 +226,13 @@ impl App {
     /// Build the window from an open session.
     #[must_use]
     pub fn new(cc: &eframe::CreationContext<'_>, session: Session, today: &str, year: i64) -> Self {
-        // The light window is what the context holds before the first frame, so a slow
-        // first frame does not flash the system's palette. The vault's own choice is
-        // applied at the top of `draw`, one frame later.
-        theme::apply(&cc.egui_ctx, false);
+        // The palette the vault says, before the first frame: the default is dark, so a
+        // window that opened white and then switched would flash — and on a vault whose
+        // owner chose light, a dark first frame is the one wrong guess that costs a blink
+        // rather than a stare at the wrong window.
+        theme::apply(&cc.egui_ctx, vnf_store::settings::Theme::default().is_dark());
         let mut app = Self::build(session, today, year);
-        app.applied_theme = Some(vnf_store::settings::Theme::Light);
+        app.applied_theme = Some(vnf_store::settings::Theme::default());
         app
     }
 
@@ -246,6 +252,7 @@ impl App {
             quarter: pages::painel::current_quarter(today),
             receipt: receipt_form::Form::default(),
             profile: profile::Form::default(),
+            obligation: None,
             mark: None,
         };
         app.reload();
@@ -290,6 +297,12 @@ impl App {
     #[must_use]
     pub fn receipt_form(&self) -> &receipt_form::Form {
         &self.receipt
+    }
+
+    /// Which obligation's detail is open, for a test that drives the flow.
+    #[must_use]
+    pub fn open_obligation(&self) -> Option<&str> {
+        self.obligation.as_deref()
     }
 
     /// The model the window is showing, if it has one.
@@ -708,6 +721,9 @@ impl App {
                 {
                     Ok(()) => {
                         self.reload();
+                        // The modal it was opened from has done its job; leaving it over
+                        // a page that now says "tratada" would be a stale copy.
+                        self.obligation = None;
                         self.status = Some(format!("Registado como tratado: {id}"));
                     }
                     Err(error) => self.status = Some(error.to_string()),
@@ -772,6 +788,9 @@ impl App {
                         self.status = Some(format!("O tema não foi guardado: {error}"));
                     }
                 }
+            }
+            pages::Action::OpenObligation { id } => {
+                self.obligation = Some(id);
             }
         }
     }
@@ -878,6 +897,16 @@ impl App {
             self.perform(action);
         }
         if let Some(action) = pages::receipt_form::show(&ctx, &mut self.receipt) {
+            self.perform(action);
+        }
+        // The obligation detail floats like the forms do. It is passed the model and the
+        // id it should show; the id is a field of this window, so the two borrows are of
+        // different fields and neither outlives the call.
+        let obligation = match self.model.as_ref() {
+            Some(model) => pages::obligation::show(&ctx, model, &mut self.obligation),
+            None => None,
+        };
+        if let Some(action) = obligation {
             self.perform(action);
         }
 

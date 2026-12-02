@@ -98,7 +98,7 @@ pub fn show(ui: &mut Ui, model: &DashboardModel, year: i64) -> Option<Action> {
              a retenção na fonte que ele entrega ao Estado por ti.",
         ),
     );
-    widgets::kpi_rows(
+    widgets::kpi_grid(
         ui,
         &[
             Kpi {

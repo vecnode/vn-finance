@@ -197,10 +197,27 @@ fn a_filled_vault_draws_the_dashboard() -> Result<(), Problem> {
 }
 
 #[test]
+fn a_new_vault_opens_in_the_dark_palette() -> Result<(), Problem> {
+    // Dark is the default, and it is the window's choice rather than the desktop's: a
+    // vault that has never chosen is drawn dark on a light machine too.
+    use vnf_ui::theme::Palette;
+    let dir = tempfile::tempdir()?;
+    seeded(dir.path())?;
+    let mut app = app_for(dir.path())?;
+    let ctx = egui::Context::default();
+    draw_with(&mut app, &ctx, vec2(1280.0, 900.0), Some(egui::Theme::Light));
+    assert!(
+        vnf_ui::theme::is_dark(&ctx),
+        "the window followed the desktop instead of its own default"
+    );
+    assert_eq!(vnf_ui::theme::palette(&ctx), Palette::dark());
+    Ok(())
+}
+
+#[test]
 fn the_window_draws_the_theme_saved_in_the_vault() -> Result<(), Problem> {
-    // The theme stopped being a constant: it is a preference, chosen on Definições,
-    // written to the vault, and drawn from there. A window that has never chosen is the
-    // white one it always was.
+    // The theme is a preference: chosen on Definições, written to the vault, and drawn
+    // from there. Dark is where a vault starts; this walks it to light and back.
     use vnf_store::settings::{Settings, Theme};
     use vnf_ui::pages::Action;
     use vnf_ui::theme::Palette;
@@ -211,27 +228,27 @@ fn the_window_draws_the_theme_saved_in_the_vault() -> Result<(), Problem> {
         let mut app = app_for(dir.path())?;
         let ctx = egui::Context::default();
         draw_at(&mut app, &ctx, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::light());
+        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::dark());
 
         // The page asks for the change; the window performs it and rebuilds from the vault.
-        app.perform(Action::SetTheme(Theme::Dark));
+        app.perform(Action::SetTheme(Theme::Light));
         draw_at(&mut app, &ctx, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::dark());
+        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::light());
     }
 
-    // And it was written, so the next window opens dark without being told again.
+    // And it was written, so the next window opens light without being told again.
     {
         let reopened = session(dir.path())?;
-        assert_eq!(reopened.vault().load_settings()?.theme, Theme::Dark);
+        assert_eq!(reopened.vault().load_settings()?.theme, Theme::Light);
         let mut app = App::build(reopened, TODAY, YEAR);
         let fresh = egui::Context::default();
         draw_at(&mut app, &fresh, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&fresh), Palette::dark());
-
-        // Back to light: the same door, in the other direction.
-        app.perform(Action::SetTheme(Theme::Light));
-        draw_at(&mut app, &fresh, vec2(1280.0, 900.0));
         assert_eq!(vnf_ui::theme::palette(&fresh), Palette::light());
+
+        // Back to the default: the same door, in the other direction.
+        app.perform(Action::SetTheme(Theme::Dark));
+        draw_at(&mut app, &fresh, vec2(1280.0, 900.0));
+        assert_eq!(vnf_ui::theme::palette(&fresh), Palette::dark());
     }
 
     let reopened = session(dir.path())?;
@@ -273,20 +290,82 @@ fn the_settings_page_offers_the_two_themes_and_says_which_one_is_on() -> Result<
 }
 
 #[test]
-fn a_dark_desktop_cannot_turn_the_window_dark() -> Result<(), Problem> {
-    // The palette comes from the vault and is pinned, not merely set once: egui
-    // re-derives its style from the system theme, so a machine set to dark mode is the
-    // case that would break a light window.
+fn an_obligation_opens_into_its_legal_basis_and_its_sources() -> Result<(), Problem> {
+    // The agenda row is one line — the title, the date, the first article. The modal is
+    // the rest of it: every article, the sources with the state of the copy behind each,
+    // what to keep, and what the pack itself flags. This holds that the page can reach
+    // it and that it paints what the model carries.
+    use vnf_ui::pages::Action;
+
+    let dir = tempfile::tempdir()?;
+    seeded(dir.path())?;
+    let mut app = app_for(dir.path())?;
+    app.go(Page::Agenda);
+    let target = app
+        .model()
+        .and_then(|model| model.agenda.first().cloned())
+        .ok_or("the seeded profile must produce an agenda")?;
+    // A source the pack binds to this obligation, and its title, which appears nowhere on
+    // the agenda row: only the detail can paint it.
+    let source_id = target
+        .source_ids
+        .first()
+        .cloned()
+        .or_else(|| target.citations.first().map(|c| c.source_id.clone()))
+        .ok_or("the first obligation must cite a source")?;
+    let source_title = app
+        .model()
+        .and_then(|model| {
+            model
+                .rules
+                .sources
+                .iter()
+                .find(|row| row.source.id == source_id)
+                .map(|row| row.source.title.clone())
+        })
+        .ok_or("the cited source must be in the pack")?;
+
+    app.perform(Action::OpenObligation {
+        id: target.id.clone(),
+    });
+    assert_eq!(app.open_obligation(), Some(target.id.as_str()));
+
+    let texts: Vec<String> = painted_text_at(&mut app, vec2(1280.0, 1000.0))
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect();
+    for expected in ["BASE LEGAL", "ONDE ESTÁ ESCRITO", "Autoridade", "Fechar"] {
+        assert!(
+            texts.iter().any(|text| text == expected),
+            "the detail is missing {expected:?}: {texts:?}"
+        );
+    }
+    assert!(
+        texts.iter().any(|text| text == &target.title),
+        "the detail must name the obligation it is about"
+    );
+    assert!(
+        texts.iter().any(|text| text == &source_title),
+        "the detail must show the source behind the row: {texts:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_light_desktop_cannot_turn_the_window_light() -> Result<(), Problem> {
+    // The palette is pinned, not merely set once: egui re-derives its style from the
+    // system theme, so a machine set to light mode is the case that would break a dark
+    // window — the reverse of the question the white window used to ask.
     let dir = tempfile::tempdir()?;
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
     let ctx = egui::Context::default();
-    draw_with(&mut app, &ctx, vec2(1280.0, 900.0), Some(egui::Theme::Dark));
+    draw_with(&mut app, &ctx, vec2(1280.0, 900.0), Some(egui::Theme::Light));
     assert!(
-        !vnf_ui::theme::is_dark(&ctx),
-        "the window took the desktop's dark mode"
+        vnf_ui::theme::is_dark(&ctx),
+        "the window took the desktop's light mode"
     );
-    assert_eq!(vnf_ui::theme::palette(&ctx), vnf_ui::theme::Palette::light());
+    assert_eq!(vnf_ui::theme::palette(&ctx), vnf_ui::theme::Palette::dark());
     Ok(())
 }
 
@@ -673,7 +752,7 @@ fn the_rules_page_paints_a_scroll_bar_a_person_can_see() -> Result<(), Problem> 
     let ctx = egui::Context::default();
     let rects = painted_rects_at(&mut app, &ctx, size);
 
-    let palette = vnf_ui::theme::Palette::light();
+    let palette = vnf_ui::theme::palette(&ctx);
     let handle = rects.iter().find(|(rect, fill)| {
         (rect.width() - 8.0).abs() < 0.5
             && rect.min.x > size.x - 60.0

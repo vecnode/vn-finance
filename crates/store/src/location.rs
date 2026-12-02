@@ -30,6 +30,8 @@ pub const OBLIGATION_COMPLETIONS: &str = "obligations/completions.jsonl";
 pub const AUDIT_LOG: &str = "audit/audit.jsonl";
 /// The profile's file name.
 pub const PROFILE_FILE: &str = "profile.json";
+/// The window's own preferences: today, the theme.
+pub const SETTINGS_FILE: &str = "settings.json";
 /// The archived-documents folder.
 pub const DOCUMENTS_DIR: &str = "documents";
 /// The document index's file name.

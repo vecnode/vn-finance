@@ -42,6 +42,7 @@ pub mod lock;
 pub mod model;
 pub mod pack;
 pub mod risk;
+pub mod settings;
 pub mod vault;
 
 pub use corpus::{CORPUS_DIR, CorpusLoad, read_corpus};
@@ -55,6 +56,7 @@ pub use lock::VaultLock;
 pub use model::{DashboardModel, ModelConfig, build_model};
 pub use pack::{PACK_DIR, PACK_ENV, PackCandidate, PackOrigin, PackResolution, PackSearch, resolve_pack};
 pub use risk::{DataDirRisk, RiskLevel, check_data_dir_risk, find_git_root};
+pub use settings::{Settings, Theme};
 pub use vault::{AuditEvent, CompletionRecord, Vault, VaultStats};
 
 use core::fmt;

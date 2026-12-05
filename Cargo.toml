@@ -68,10 +68,7 @@ egui = "0.37.0"
 egui_extras = { version = "0.37.0", default-features = false }
 eframe = { version = "0.37.0", default-features = false }
 
-# An advisory lock, so two processes cannot each append half of the ledger and
-# both believe they wrote it. `fs4` is a safe wrapper over the platform's own file
-# lock and releases it when the handle closes, which a lock file cannot promise.
-fs4 = "0.13.1"
+
 # Tests get a real temporary directory rather than a name they invent.
 tempfile = "3.27.0"
 

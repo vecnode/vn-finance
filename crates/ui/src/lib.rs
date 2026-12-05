@@ -1,9 +1,12 @@
-//! vn-finance's interface: the theme, the widgets, the icons and the ten pages.
+//! vn-finance's interface: the eleven pages, the session and the brand.
 //!
 //! This crate draws and returns what it wants done; it never touches the vault. The
 //! loop is the browser panel's best property turned into a type: every write produces
 //! a new model and the window redraws from it whole, rather than patching what it
 //! hopes changed.
+//!
+//! The theme, the widgets and the icons are the suite's and are re-exported from
+//! `vn_ui`; the window's chrome is `vn_shell`'s.
 
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]

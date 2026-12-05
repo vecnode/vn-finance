@@ -12,20 +12,18 @@
 //!
 //! This crate is the only place in the workspace that touches the filesystem. Every
 //! function that computes something still takes its inputs as parameters; the one
-//! exception is [`clock::now_iso8601`], which exists because an audit line without a
-//! timestamp is not a record — and it is pinned by a test that formats a fixed instant
-//! rather than racing the wall clock.
+//! exception is [`now_iso8601`], which exists because an audit line without a
+//! timestamp is not a record — and it formats a timestamp the suite's clock-free
+//! arithmetic owns.
 //!
 //! ## Four things this implementation does that the reference did not
 //!
-//! 1. **Atomic writes are actually atomic.** A unique temporary name, `sync_all`,
-//!    the rename, and a directory sync. The reference shared one `<file>.tmp`, so
-//!    two writers could rename each other's bytes into place.
+//! 1. **Atomic writes are actually atomic.** The suite's [`vn_platform::store`] owns
+//!    the unique temporary name, the sync and the rename.
 //! 2. **Appends are synced.** `sync_data` after each line, so a power cut does not
 //!    lose the invoice the person just recorded.
-//! 3. **One writer at a time.** An advisory lock on the vault directory, held for
-//!    the window's lifetime. The reference had none, and its document index is a
-//!    whole-file read-modify-rewrite, so two processes silently lost entries.
+//! 3. **One window at a time.** The suite's [`vn_platform::instance::InstanceGuard`]
+//!    holds the folder for the window's lifetime.
 //! 4. **The size walk is cached.** `describe` walked every file on every model
 //!    build; it now runs once and is invalidated by a write.
 
@@ -33,26 +31,36 @@
 #![forbid(unsafe_code)]
 #![allow(unreachable_pub)]
 
-pub mod atomic;
-pub mod clock;
+mod place;
+
 pub mod corpus;
 pub mod documents;
-pub mod location;
-pub mod lock;
 pub mod model;
 pub mod pack;
 pub mod risk;
 pub mod settings;
 pub mod vault;
 
+/// The vault's own location vocabulary, at the path it has always had.
+///
+/// The generic folder policy moved to [`vn_platform::paths`], but the vault's contract
+/// — a pointer file, a remembered choice, a default folder every existing vault is in —
+/// is this application's. The legacy-vault test reads these names, so the path stays.
+pub mod location {
+    pub use crate::place::{
+        AUDIT_LOG, DOCUMENT_INDEX, DOCUMENTS_DIR, Env, LEDGER_INVOICES, OBLIGATION_COMPLETIONS, PROFILE_FILE,
+        ResolvedVault, SETTINGS_FILE, VaultLocationSource, VaultPointer, absolute, default_data_dir,
+        looks_like_vault, read_vault_pointer, resolve_vault_location, vault_pointer_path,
+        write_vault_pointer,
+    };
+}
+
 pub use corpus::{CORPUS_DIR, CorpusLoad, read_corpus};
 pub use documents::{DocumentEntry, sanitise_document_name};
 pub use location::{
-    DirectoryEntry, DirectoryListing, Env, ResolvedVault, VaultLocationSource, VaultPointer,
-    browse_directories, default_data_dir, looks_like_vault, read_vault_pointer, resolve_vault_location,
-    starting_points, vault_pointer_path, write_vault_pointer,
+    Env, ResolvedVault, VaultLocationSource, VaultPointer, looks_like_vault, resolve_vault_location,
+    vault_pointer_path,
 };
-pub use lock::VaultLock;
 pub use model::{DashboardModel, ModelConfig, build_model};
 pub use pack::{PACK_DIR, PACK_ENV, PackCandidate, PackOrigin, PackResolution, PackSearch, resolve_pack};
 pub use risk::{DataDirRisk, RiskLevel, check_data_dir_risk, find_git_root};
@@ -60,6 +68,22 @@ pub use settings::{Settings, Theme};
 pub use vault::{AuditEvent, CompletionRecord, Vault, VaultStats};
 
 use core::fmt;
+
+/// The current instant as `YYYY-MM-DDTHH:MM:SS.mmmZ`, in UTC.
+///
+/// The suite reads the clock in `vn-platform` and formats it in `vn-core`; this is the
+/// one line that joins the two, so a record written by this application reads exactly
+/// like a record written by the reference.
+#[must_use]
+pub fn now_iso8601() -> String {
+    vn_core::time::format_unix_millis(vn_platform::store::now_unix_millis())
+}
+
+/// Milliseconds since the Unix epoch.
+#[must_use]
+pub fn now_epoch_millis() -> i64 {
+    vn_platform::store::now_unix_millis()
+}
 
 /// Why the vault could not be read or written.
 #[derive(Debug, Clone, PartialEq, Eq)]

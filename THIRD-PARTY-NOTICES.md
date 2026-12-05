@@ -8,7 +8,7 @@ licence; this file is generated from `cargo metadata` by `cargo xtask notices`, 
 Nothing here is redistributed as source in this repository: they are dependencies
 fetched by Cargo at build time.
 
-397 crates.
+409 crates.
 
 | Crate | Version | Licence |
 | --- | --- | --- |
@@ -70,6 +70,7 @@ fetched by Cargo at build time.
 | `codespan-reporting` | 0.13.1 | Apache-2.0 |
 | `color` | 0.3.3 | Apache-2.0 OR MIT |
 | `combine` | 4.6.9 | MIT |
+| `command-group` | 5.0.1 | Apache-2.0 OR MIT |
 | `concurrent-queue` | 2.5.0 | Apache-2.0 OR MIT |
 | `const-oid` | 0.10.2 | Apache-2.0 OR MIT |
 | `core-foundation` | 0.9.4 | MIT OR Apache-2.0 |
@@ -187,6 +188,7 @@ fetched by Cargo at build time.
 | `ndk` | 0.9.0 | MIT OR Apache-2.0 |
 | `ndk-context` | 0.1.1 | MIT OR Apache-2.0 |
 | `ndk-sys` | 0.6.0+11769913 | MIT OR Apache-2.0 |
+| `nix` | 0.27.1 | MIT |
 | `nohash-hasher` | 0.2.0 | Apache-2.0 OR MIT |
 | `nom` | 8.0.0 | MIT |
 | `num-traits` | 0.2.19 | MIT OR Apache-2.0 |
@@ -316,6 +318,7 @@ fetched by Cargo at build time.
 | `tracing-core` | 0.1.36 | MIT |
 | `tree_magic_mini` | 3.2.2 | MIT |
 | `type-map` | 0.5.1 | MIT/Apache-2.0 |
+| `typed-path` | 0.12.4 | MIT OR Apache-2.0 |
 | `typenum` | 1.20.1 | MIT OR Apache-2.0 |
 | `uds_windows` | 1.2.1 | MIT |
 | `unicode-general-category` | 1.1.0 | Apache-2.0 |
@@ -328,6 +331,11 @@ fetched by Cargo at build time.
 | `vello_common` | 0.2.0 | Apache-2.0 OR MIT |
 | `vello_cpu` | 0.2.0 | Apache-2.0 OR MIT |
 | `version_check` | 0.9.5 | MIT/Apache-2.0 |
+| `vn-core` | 0.3.0 | AGPL-3.0-only |
+| `vn-docker` | 0.3.0 | AGPL-3.0-only |
+| `vn-platform` | 0.3.0 | AGPL-3.0-only |
+| `vn-shell` | 0.3.0 | AGPL-3.0-only |
+| `vn-ui` | 0.3.0 | AGPL-3.0-only |
 | `walkdir` | 2.5.0 | Unlicense/MIT |
 | `wasip2` | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `wasm-bindgen` | 0.2.130 | MIT OR Apache-2.0 |
@@ -358,7 +366,10 @@ fetched by Cargo at build time.
 | `wgpu-hal` | 30.0.1 | MIT OR Apache-2.0 |
 | `wgpu-naga-bridge` | 30.0.1 | MIT OR Apache-2.0 |
 | `wgpu-types` | 30.0.1 | MIT OR Apache-2.0 |
+| `winapi` | 0.3.9 | MIT/Apache-2.0 |
+| `winapi-i686-pc-windows-gnu` | 0.4.0 | MIT/Apache-2.0 |
 | `winapi-util` | 0.1.11 | Unlicense OR MIT |
+| `winapi-x86_64-pc-windows-gnu` | 0.4.0 | MIT/Apache-2.0 |
 | `windows` | 0.62.2 | MIT OR Apache-2.0 |
 | `windows-collections` | 0.3.2 | MIT OR Apache-2.0 |
 | `windows-core` | 0.62.2 | MIT OR Apache-2.0 |
@@ -402,6 +413,7 @@ fetched by Cargo at build time.
 | `zcheapstr` | 1.2.0 | MIT |
 | `zerocopy` | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT |
 | `zerocopy-derive` | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT |
+| `zip` | 8.6.0 | MIT |
 | `zlib-rs` | 0.6.8 | Zlib |
 | `zmij` | 1.0.23 | MIT |
 | `zune-core` | 0.5.3 | MIT OR Apache-2.0 OR Zlib |

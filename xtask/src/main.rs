@@ -34,7 +34,7 @@ const NETWORK: [&str; 12] = [
 ];
 
 /// Crates that would put a socket in the binary.
-const BANNED_CRATES: [&str; 11] = [
+const BANNED_CRATES: [&str; 12] = [
     "reqwest",
     "hyper",
     "rustls",
@@ -46,6 +46,10 @@ const BANNED_CRATES: [&str; 11] = [
     "curl-sys",
     "isahc",
     "surf",
+    // The suite's own HTTP crate. It is deliberately absent from this application's
+    // manifest; an optional dependency would still appear here, and this is the check
+    // that notices.
+    "vn-net",
 ];
 
 /// What a UTF-8 accent looks like after somebody decoded it as cp1252.

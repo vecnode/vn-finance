@@ -21,6 +21,7 @@ pub mod seguranca_social;
 pub mod sobre;
 
 use egui::Ui;
+use vn_ui::screen::Screen;
 use vnf_core::profile::ProfileDraft;
 
 use crate::app::Page;

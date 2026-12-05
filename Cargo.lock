@@ -3258,7 +3258,6 @@ dependencies = [
 name = "vnf-store"
 version = "0.1.8"
 dependencies = [
- "fs4",
  "serde",
  "serde_json",
  "sha2",

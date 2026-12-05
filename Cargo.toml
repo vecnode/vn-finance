@@ -9,7 +9,7 @@ members = ["crates/*", "apps/*", "xtask"]
 default-members = ["apps/vnfin"]
 
 [workspace.package]
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 license = "AGPL-3.0-only"
 rust-version = "1.95"
@@ -43,6 +43,14 @@ vnf-core = { path = "crates/core" }
 vnf-store = { path = "crates/store" }
 vnf-ui = { path = "crates/ui" }
 
+# The shared foundation, by exact tag. A future bump edits this block and nothing else;
+# `vn-net` is deliberately absent — this application's promise is that there is no
+# socket in its graph, and an optional dependency still appears in `Cargo.lock`.
+vn-core = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.0" }
+vn-platform = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.0" }
+vn-ui = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.0" }
+vn-shell = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.0" }
+
 serde = { version = "1.0.229", features = ["derive"] }
 # `preserve_order` matters twice: the vault files keep the field order the reference
 # writes, so a diff between a file from each implementation is empty; and the pack
@@ -60,10 +68,7 @@ egui = "0.37.0"
 egui_extras = { version = "0.37.0", default-features = false }
 eframe = { version = "0.37.0", default-features = false }
 
-# An advisory lock, so two processes cannot each append half of the ledger and
-# both believe they wrote it. `fs4` is a safe wrapper over the platform's own file
-# lock and releases it when the handle closes, which a lock file cannot promise.
-fs4 = "0.13.1"
+
 # Tests get a real temporary directory rather than a name they invent.
 tempfile = "3.27.0"
 

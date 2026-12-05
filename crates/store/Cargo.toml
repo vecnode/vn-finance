@@ -13,10 +13,12 @@ workspace = true
 
 [dependencies]
 vnf-core = { workspace = true }
+vn-core = { workspace = true }
+# The machine's policies: the atomic file, the single-instance guard and the folder probe.
+vn-platform = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
-fs4 = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

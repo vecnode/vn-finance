@@ -11,15 +11,15 @@
 //! database is a megabyte that must be kept current. If the Union ever abolishes the
 //! change, it is one function.
 //!
-//! Timestamps for records live in [`vnf_store::clock`], in the storage layer, because an
-//! audit line without a time is not a record.
+//! Timestamps for records live in [`vnf_store::now_iso8601`], in the storage layer,
+//! because an audit line without a time is not a record.
 
 use vnf_core::dates;
 
 /// The date `YYYY-MM-DD` in Europe/Lisbon, right now.
 #[must_use]
 pub fn today_in_lisbon() -> String {
-    iso_date(local_seconds(vnf_store::clock::now_epoch_millis() / 1000))
+    iso_date(local_seconds(vnf_store::now_epoch_millis() / 1000))
 }
 
 /// The seconds on the Lisbon wall clock, given seconds on the UTC clock.

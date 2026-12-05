@@ -1,17 +1,27 @@
-//! The window: the rail, the header, and the page it is showing.
+//! The window: the shell's chrome, the page it is showing, and the forms above it.
 //!
 //! The browser panel's navigation lived in the URL hash. A desktop window has no
-//! address bar, so the page is a value in this struct and the sidebar writes it. What
-//! the URL bought — a page you can come back to, and a back button — becomes a
-//! remembered page and Ctrl+1..0, and what it cost — a hash that could disagree with
-//! what was on screen — is gone.
+//! address bar, so the page is a value and the rail writes it. What the URL bought — a
+//! page you can come back to, and a back button — becomes a remembered page and
+//! Ctrl+1..9, and what it cost — a hash that could disagree with what was on screen — is
+//! gone.
+//!
+//! The top bar, the grouped rail, the page header and the theme switch are
+//! `vn_shell::chrome::Chrome`; this file keeps the window's own state, the page it
+//! resolves to, its forms, and the one write path every page goes through.
 
+use vn_core::notice::Notice;
+use vn_shell::chrome::{Chrome, ShellEvent, View};
+use vn_shell::meta::AppMeta;
+use vn_shell::prefs::WindowPrefs;
+use vn_ui::screen::Screen;
 use vnf_core::profile::ProblemLevel;
 use vnf_store::model::DashboardModel;
 use vnf_store::risk::RiskLevel;
 
+use vn_ui::icons::Icon;
+
 use crate::brand;
-use crate::icons::{self, Icon};
 use crate::pages::{self, agenda, profile, receipt_form};
 use crate::session::Session;
 use crate::theme;
@@ -45,25 +55,38 @@ pub enum Page {
     Sobre,
 }
 
-impl Page {
-    /// Every page, in the order the rail lists them.
-    pub const ALL: [Page; 11] = [
-        Page::Painel,
-        Page::Agenda,
-        Page::Recibos,
-        Page::SegurancaSocial,
-        Page::Iva,
-        Page::Irs,
-        Page::Cofre,
-        Page::Regras,
-        Page::Diagnostico,
-        Page::Definicoes,
-        Page::Sobre,
+impl Screen for Page {
+    const ALL: &'static [Self] = &[
+        Self::Painel,
+        Self::Agenda,
+        Self::Recibos,
+        Self::SegurancaSocial,
+        Self::Iva,
+        Self::Irs,
+        Self::Cofre,
+        Self::Regras,
+        Self::Diagnostico,
+        Self::Definicoes,
+        Self::Sobre,
     ];
 
-    /// The rail's label.
-    #[must_use]
-    pub fn label(self) -> &'static str {
+    fn slug(self) -> &'static str {
+        match self {
+            Self::Painel => "painel",
+            Self::Agenda => "agenda",
+            Self::Recibos => "recibos",
+            Self::SegurancaSocial => "seguranca-social",
+            Self::Iva => "iva",
+            Self::Irs => "irs",
+            Self::Cofre => "cofre",
+            Self::Regras => "regras",
+            Self::Diagnostico => "diagnostico",
+            Self::Definicoes => "definicoes",
+            Self::Sobre => "sobre",
+        }
+    }
+
+    fn label(self) -> &'static str {
         match self {
             Self::Painel => "Resumo",
             Self::Agenda => "Agenda fiscal",
@@ -79,9 +102,7 @@ impl Page {
         }
     }
 
-    /// The sentence under the title in the header, saying what the page is for.
-    #[must_use]
-    pub fn subtitle(self) -> &'static str {
+    fn subtitle(self) -> &'static str {
         match self {
             Self::Painel => "Indicadores do exercício, enquadramento fiscal e alertas",
             Self::Agenda => "O que a lei obriga, e quando",
@@ -97,9 +118,7 @@ impl Page {
         }
     }
 
-    /// Which group of the rail it belongs to.
-    #[must_use]
-    pub fn group(self) -> &'static str {
+    fn group(self) -> &'static str {
         match self {
             Self::Painel | Self::Agenda => "Geral",
             Self::Recibos | Self::SegurancaSocial | Self::Iva | Self::Irs => "Faturação e obrigações",
@@ -107,6 +126,24 @@ impl Page {
         }
     }
 
+    fn icon(self) -> Icon {
+        match self {
+            Self::Painel => Icon::Dashboard,
+            Self::Agenda => Icon::Calendar,
+            Self::Recibos => Icon::Invoice,
+            Self::SegurancaSocial => Icon::Shield,
+            Self::Iva => Icon::Percent,
+            Self::Irs => Icon::Form,
+            Self::Cofre => Icon::Lock,
+            Self::Regras => Icon::Book,
+            Self::Diagnostico => Icon::Info,
+            Self::Definicoes => Icon::Sliders,
+            Self::Sobre => Icon::Info,
+        }
+    }
+}
+
+impl Page {
     /// Whether its numbers need the profile.
     ///
     /// Without one there is no framework, no agenda and no estimate — and a page that
@@ -126,24 +163,6 @@ impl Page {
     #[must_use]
     pub fn shows_alerts(self) -> bool {
         matches!(self, Self::Painel | Self::Agenda)
-    }
-
-    /// The icon the rail draws.
-    #[must_use]
-    pub fn icon(self) -> Icon {
-        match self {
-            Self::Painel => Icon::Dashboard,
-            Self::Agenda => Icon::Calendar,
-            Self::Recibos => Icon::Invoice,
-            Self::SegurancaSocial => Icon::Shield,
-            Self::Iva => Icon::Percent,
-            Self::Irs => Icon::Form,
-            Self::Cofre => Icon::Lock,
-            Self::Regras => Icon::Book,
-            Self::Diagnostico => Icon::Info,
-            Self::Definicoes => Icon::Sliders,
-            Self::Sobre => Icon::Info,
-        }
     }
 }
 
@@ -190,17 +209,23 @@ pub struct App {
     model: Option<DashboardModel>,
     /// The message a failed load left behind, shown instead of a page of nothing.
     problem: Option<String>,
+    /// The page the window believes is showing. The chrome owns navigation; this mirrors
+    /// it so `perform` and the tests can read it without reaching into the shell.
     page: Page,
     today: String,
     year: i64,
-    /// The palette the context was last built with, or `None` before the first frame.
+    /// The suite's chrome: top bar, grouped rail, page header and theme switch.
     ///
-    /// The theme is applied when this stops matching what the vault says, which is what
-    /// makes the Definições chip take effect on the next frame instead of the next
-    /// launch — and what keeps the window from rebuilding its whole style sixty times a
-    /// second for a value that has not changed.
-    applied_theme: Option<vnf_store::settings::Theme>,
-    /// A line under the header confirming the last thing that happened.
+    /// Built once and rebuilt only when the page or the palette changes underneath it
+    /// (a page asked to go elsewhere, or the vault was told a new theme).
+    chrome: Option<Chrome>,
+    /// A page the window was asked to show by something other than the rail.
+    ///
+    /// The chrome owns navigation and has no setter: a page that asks for another one is
+    /// honoured by rebuilding the chrome at the end of the frame. The request was a click,
+    /// and a click repaints, so the extra frame is not seen.
+    goto: Option<Page>,
+    /// The sentence the notice shows, confirming the last thing that happened.
     status: Option<String>,
     /// Which agenda view is showing.
     filter: agenda::Filter,
@@ -215,24 +240,42 @@ pub struct App {
     /// An id rather than a copy: the modal is drawn from the model on screen, so a date
     /// that moves or a citation that is re-checked is shown as it is now.
     obligation: Option<String>,
-    /// The application mark, uploaded once on the first frame.
-    ///
-    /// It lives here rather than being uploaded where it is painted because a texture is
-    /// freed when its handle drops: one upload per window, not one per frame.
-    mark: Option<egui::TextureHandle>,
+}
+/// What the shell needs to know about this application.
+fn meta() -> AppMeta {
+    AppMeta {
+        brand: brand::BRAND,
+        app_id: "vn-finance",
+        version: env!("CARGO_PKG_VERSION"),
+    }
 }
 
 impl App {
+    /// The chrome for a page and a palette.
+    fn chrome_for(&self, page: Page, dark: bool) -> Chrome {
+        Chrome::new(
+            meta(),
+            page,
+            &WindowPrefs {
+                screen: page.slug().to_owned(),
+                dark,
+            },
+        )
+    }
+
     /// Build the window from an open session.
     #[must_use]
     pub fn new(cc: &eframe::CreationContext<'_>, session: Session, today: &str, year: i64) -> Self {
-        // The palette the vault says, before the first frame: the default is dark, so a
-        // window that opened white and then switched would flash — and on a vault whose
-        // owner chose light, a dark first frame is the one wrong guess that costs a blink
-        // rather than a stare at the wrong window.
-        theme::apply(&cc.egui_ctx, vnf_store::settings::Theme::default().is_dark());
-        let mut app = Self::build(session, today, year);
-        app.applied_theme = Some(vnf_store::settings::Theme::default());
+        // The palette the vault says, before the first frame. The model is read here — it
+        // does not need a window — so the window opens in the theme its owner chose
+        // instead of guessing the default and repainting: a guess flashes the wrong
+        // palette at every launch of a light window, and the first frame is also the one
+        // whose title-bar message is the hardest to correct.
+        let app = Self::build(session, today, year);
+        // The typefaces, the brand and the palette, before the first frame. `set_fonts`
+        // lands on the next pass, and the chrome sets its headings in the kit's semibold
+        // family from frame zero.
+        brand::install(&cc.egui_ctx, app.theme().is_dark());
         app
     }
 
@@ -246,21 +289,23 @@ impl App {
             page: Page::Painel,
             today: today.to_owned(),
             year,
-            applied_theme: None,
+            chrome: None,
+            goto: None,
             status: None,
             filter: agenda::Filter::default(),
             quarter: pages::painel::current_quarter(today),
             receipt: receipt_form::Form::default(),
             profile: profile::Form::default(),
             obligation: None,
-            mark: None,
         };
         app.reload();
+        let dark = app.theme().is_dark();
+        app.chrome = Some(app.chrome_for(Page::Painel, dark));
         app
     }
 
-    /// The palette the window is drawing in: the vault's choice, or the light window
-    /// before the model has been read.
+    /// The palette the window is drawing in: the vault's choice, or the default (the dark
+    /// window) when the model could not be read at all.
     ///
     /// Public because a render test has to install the same palette on the context it
     /// lends the window: egui's style is per context, and a test that drew the window on
@@ -312,8 +357,12 @@ impl App {
     }
 
     /// Show a page.
+    ///
+    /// The chrome owns navigation, so the request is remembered and the chrome rebuilt at
+    /// the end of this frame. Calling it from a test does the same thing a click does.
     pub fn go(&mut self, page: Page) {
         self.page = page;
+        self.goto = Some(page);
     }
 
     /// Open the profile form, filled from what the vault holds.
@@ -344,7 +393,7 @@ impl App {
                 return;
             }
         };
-        let now = vnf_store::clock::now_iso8601();
+        let now = vnf_store::now_iso8601();
         let document_file = match self.session.vault().add_document(
             source,
             vnf_store::documents::DocumentMeta {
@@ -378,7 +427,7 @@ impl App {
                 vec!["Falta o perfil ou o documento lido: não há fatura para registar.".to_owned()];
             return;
         };
-        let now = vnf_store::clock::now_iso8601();
+        let now = vnf_store::now_iso8601();
         let count = model.invoices.len() + 1;
         let result = vnf_core::receipt::invoice_from_receipt(&vnf_core::receipt::ReceiptInvoiceInput {
             draft,
@@ -440,134 +489,6 @@ impl App {
         }
     }
 
-    /// The header: the application's mark and name, and which page is showing.
-    ///
-    /// Deliberately a mark and two lines, and nothing else. The facts that used to sit on
-    /// the right — the folder, the exercise, the pack's counts, today — are all on the
-    /// Diagnóstico page, where somebody asking about them can read them properly
-    /// instead of squinting at a caption.
-    fn header(&mut self, ui: &mut egui::Ui) {
-        let palette = theme::palette(ui.ctx());
-        ui.add_space(6.0);
-        // The mark and the two lines it belongs to. `horizontal` and not
-        // `horizontal_centered`: the latter allocates the *available* height, which in a
-        // panel that sizes itself from its content is a loop — the header grew 16 points
-        // a frame and swallowed the rail. The mark is cut to the height of the text block
-        // below, so there is nothing to centre.
-        ui.horizontal(|ui| {
-            if let Some(mark) = self.mark.as_ref() {
-                brand::inline(ui, theme::MARK, mark);
-                ui.add_space(9.0);
-            }
-            ui.vertical(|ui| {
-                // Two lines that belong together: the gap the window uses between widgets
-                // is a paragraph gap, and here it separated a title from its own subtitle.
-                ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(
-                    egui::RichText::new("vn-finance")
-                        .size(theme::PAGE_TITLE)
-                        .strong()
-                        .color(palette.text),
-                );
-                ui.label(
-                    egui::RichText::new(format!("{} — {}", self.page.label(), self.page.subtitle()))
-                        .size(theme::BODY_SMALL)
-                        .color(palette.text_3),
-                );
-            })
-        });
-        ui.add_space(7.0);
-        let (rect, _) =
-            ui.allocate_exact_size(egui::Vec2::new(ui.available_width(), 1.0), egui::Sense::hover());
-        ui.painter().hline(
-            rect.x_range(),
-            rect.center().y,
-            egui::Stroke::new(1.0, palette.border),
-        );
-    }
-
-    /// The rail: the pages, the profile, and the privacy lines at its foot.
-    ///
-    /// No brand here: the window already says "vn-finance" in the header, and a second
-    /// copy at the top of the rail was two titles for one window. The rail starts at
-    /// the first group of pages, ends with the profile, and does not scroll: a bar
-    /// between the rail and the page reads as a border on a window that already has one.
-    /// What keeps every button reachable is [`WINDOW_MIN`], which is measured in
-    /// `the_rail_fits_in_the_smallest_window` rather than guessed at.
-    fn rail(&mut self, ui: &mut egui::Ui) {
-        let palette = theme::palette(ui.ctx());
-        let mut open_profile = false;
-        // A navigation list is not a page of prose: the rows are 32 high on their own, and
-        // the 8-point gap the rest of the window uses between widgets turns ten rows into
-        // a list that needs the whole height of a laptop.
-        ui.spacing_mut().item_spacing.y = 2.0;
-
-        // The foot is a panel of its own with a height of its own, so the lines are
-        // always at the bottom of the rail and their height does not depend on how the
-        // text happens to wrap this frame.
-        egui::Panel::bottom("rail_foot")
-            .exact_size(RAIL_FOOT)
-            .frame(
-                egui::Frame::new()
-                    .fill(palette.surface)
-                    .inner_margin(egui::Margin::symmetric(18, 12)),
-            )
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    icons::inline(ui, Icon::Lock, 13.0, palette.ok);
-                    ui.label(
-                        egui::RichText::new("Dados só neste computador")
-                            .size(theme::CAPTION)
-                            .color(palette.text_3),
-                    );
-                });
-                ui.add_space(2.0);
-                ui.label(
-                    egui::RichText::new("Sem telemetria · sem servidores")
-                        .size(theme::CAPTION)
-                        .color(palette.text_4),
-                );
-            });
-
-        let counters = self.counters();
-        let mut previous_group = "";
-        for page in Page::ALL {
-            if page.group() != previous_group {
-                ui.add_space(10.0);
-                ui.horizontal(|ui| {
-                    ui.add_space(18.0);
-                    widgets::micro_label(ui, page.group(), palette.text_4);
-                });
-                ui.add_space(2.0);
-                previous_group = page.group();
-            }
-            let selected = page == self.page;
-            if nav_item(ui, page, selected, counters.count_for(page)).clicked() {
-                self.page = page;
-            }
-        }
-
-        // The profile closes the list. It is a place you go, like a page, so it belongs
-        // where the eye finishes the navigation — not in the top bar beside the title,
-        // where it was the only thing that moved.
-        ui.add_space(14.0);
-        let (rect, _) =
-            ui.allocate_exact_size(egui::Vec2::new(ui.available_width(), 1.0), egui::Sense::hover());
-        ui.painter().hline(
-            rect.x_range(),
-            rect.center().y,
-            egui::Stroke::new(1.0, palette.border),
-        );
-        ui.add_space(6.0);
-        if rail_button(ui, "Perfil").clicked() {
-            open_profile = true;
-        }
-
-        if open_profile {
-            self.open_profile();
-        }
-    }
-
     /// What each rail item counts, from the one model.
     fn counters(&self) -> Counters {
         let Some(model) = &self.model else {
@@ -585,22 +506,17 @@ impl App {
                 )
             })
             .count();
-        let overdue_any = model
-            .agenda
-            .iter()
-            .any(|instance| instance.status == vnf_core::types::InstanceStatus::Overdue);
         let prefix = format!("{}-", self.year);
         Counters {
-            agenda: Some((actionable, overdue_any)),
-            invoices: Some((
+            agenda: Some(actionable),
+            invoices: Some(
                 model
                     .invoices
                     .iter()
                     .filter(|invoice| invoice.date.starts_with(&prefix))
                     .count(),
-                false,
-            )),
-            cofre: Some((
+            ),
+            cofre: Some(
                 model
                     .agenda
                     .iter()
@@ -613,23 +529,24 @@ impl App {
                             )
                     })
                     .count(),
-                false,
-            )),
-            regras: Some((model.pack.summary.obligations, false)),
-            diagnostico: Some((
+            ),
+            regras: Some(model.pack.summary.obligations),
+            diagnostico: Some(
                 model
                     .profile_problems
                     .iter()
                     .filter(|problem| problem.level == ProblemLevel::Error)
                     .count()
                     + usize::from(model.meta.data_dir_risk.level == RiskLevel::Fatal),
-                model.meta.data_dir_risk.level != RiskLevel::None,
-            )),
+            ),
         }
     }
-
-    /// The page itself.
-    fn content(&mut self, ui: &mut egui::Ui) {
+    /// The body of one page, below the chrome's header.
+    ///
+    /// A page borrows the model immutably and returns what it wants done; the window
+    /// performs it after the frame and rebuilds. Nothing here writes to the vault.
+    fn page_actions(&mut self, ui: &mut egui::Ui, page: Page) -> Vec<pages::Action> {
+        let mut actions = Vec::new();
         if let Some(problem) = self.problem.clone() {
             widgets::accented_card(ui, Tone::Danger, |ui| {
                 ui.label(
@@ -639,9 +556,8 @@ impl App {
                 );
                 ui.label(egui::RichText::new(problem).size(theme::BODY_SMALL));
             });
-            return;
+            return actions;
         }
-        let page = self.page;
         let year = self.year;
         let today = self.today.clone();
         // A page whose figures need the profile says so once, here, rather than each
@@ -653,18 +569,14 @@ impl App {
         if needs_profile {
             let mut action = None;
             pages::needs_profile(ui, page, &mut action);
-            if let Some(action) = action {
-                self.perform(action);
-            }
-            return;
+            actions.extend(action);
+            return actions;
         }
         let Some(model) = self.model.as_ref() else {
-            return;
+            return actions;
         };
         let filter = self.filter;
         let quarter = self.quarter;
-        // The pages borrow the model immutably and return what they want done; the
-        // window performs it and rebuilds. Nothing below writes to the vault.
         let action = match page {
             Page::Painel => pages::painel::show(ui, model, &today, year),
             Page::Agenda => pages::agenda::show(ui, model, filter, &today),
@@ -678,11 +590,9 @@ impl App {
             Page::Definicoes => pages::definicoes::show(ui, model),
             Page::Sobre => pages::sobre::show(ui, model),
         };
-        if let Some(action) = action {
-            self.perform(action);
-        }
+        actions.extend(action);
+        actions
     }
-
     /// Do one thing a page asked for.
     ///
     /// Public because it is the window's one write path: a page returns a
@@ -691,7 +601,7 @@ impl App {
     pub fn perform(&mut self, action: pages::Action) {
         match action {
             pages::Action::Reload => self.reload(),
-            pages::Action::GoTo(page) => self.page = page,
+            pages::Action::GoTo(page) => self.go(page),
             pages::Action::Notice(message) => self.status = Some(message),
             pages::Action::SetFilter(filter) => self.filter = filter,
             pages::Action::SetQuarter(quarter) => self.quarter = quarter.clamp(1, 4),
@@ -713,7 +623,7 @@ impl App {
                 rule_id,
                 due_date,
             } => {
-                let now = vnf_store::clock::now_iso8601();
+                let now = vnf_store::now_iso8601();
                 match self
                     .session
                     .vault()
@@ -811,86 +721,78 @@ impl App {
     /// honestly assert about a layout.
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        // What the vault says the window should look like. Before the first model there
-        // is no answer, and the light palette is what the context already holds.
-        let wanted = self.theme();
-        if self.applied_theme != Some(wanted) {
-            theme::apply(&ctx, wanted.is_dark());
-            self.applied_theme = Some(wanted);
+        // The suite's kit draws from the brand the application installs; `App::new`
+        // installs it with the fonts, and this covers a context a test lent the window.
+        theme::install(&ctx, brand::BRAND);
+
+        // The chrome owns the screen and the palette. It is rebuilt only when something
+        // underneath it moved: a page asked to go elsewhere, or the vault was told a new
+        // theme on the Definições page.
+        let wanted_dark = self.theme().is_dark();
+        let goto = self.goto.take();
+        let stale = match self.chrome.as_ref() {
+            Some(chrome) => goto.is_some() || chrome.is_dark() != wanted_dark,
+            None => true,
+        };
+        if stale {
+            let current = self
+                .chrome
+                .as_ref()
+                .and_then(|chrome| Page::from_slug(chrome.screen_slug()))
+                .unwrap_or(self.page);
+            let page = goto.unwrap_or(current);
+            self.page = page;
+            self.chrome = Some(self.chrome_for(page, wanted_dark));
         }
-        let palette = theme::palette(&ctx);
+        let Some(mut chrome) = self.chrome.take() else {
+            return;
+        };
 
-        // One upload per window, on the first frame: a texture lives as long as its
-        // handle, and the header paints this one on every frame after.
-        if self.mark.is_none() {
-            self.mark = Some(brand::texture(&ctx));
+        // The counts are read before the page callback borrows `self` mutably; the
+        // closure captures the `Copy` value, not the window.
+        let counters = self.counters();
+        let badges = move |page: Page| counters.count_for(page);
+        // The profile used to be the last row of the rail. The chrome's rail is the
+        // suite's and has no application slot, so it is the page header's tool — the one
+        // place a page can put an action without drawing its own title.
+        let open_profile = std::cell::Cell::new(false);
+        let tools = |ui: &mut egui::Ui| {
+            if widgets::chip(ui, false, "Perfil").clicked() {
+                open_profile.set(true);
+            }
+        };
+        let notice = self.status.clone().map(Notice::info);
+        let view = View::<Page> {
+            badges: Some(&badges),
+            header_tools: Some(&tools),
+            notice,
+            ..Default::default()
+        };
+        let output = chrome.show(ui, &view, &mut |ui, page| {
+            self.page = page;
+            self.page_actions(ui, page)
+        });
+
+        for event in output.events {
+            match event {
+                ShellEvent::SetScreen(page) => self.page = page,
+                ShellEvent::SetDark(dark) => {
+                    let theme = if dark {
+                        vnf_store::settings::Theme::Dark
+                    } else {
+                        vnf_store::settings::Theme::Light
+                    };
+                    self.perform(pages::Action::SetTheme(theme));
+                }
+                ShellEvent::DismissNotice => self.status = None,
+            }
         }
-
-        egui::Panel::top("header")
-            .frame(
-                egui::Frame::new()
-                    .fill(palette.surface)
-                    .inner_margin(egui::Margin::symmetric(22, 8)),
-            )
-            .show(ui, |ui| self.header(ui));
-
-        egui::Panel::left("rail")
-            .resizable(false)
-            .size_range(egui::Rangef::new(theme::SIDEBAR_WIDTH, theme::SIDEBAR_WIDTH))
-            .frame(
-                egui::Frame::new()
-                    .fill(palette.surface)
-                    .inner_margin(egui::Margin::ZERO),
-            )
-            .show(ui, |ui| self.rail(ui));
-
-        if let Some(status) = self.status.clone() {
-            egui::Panel::bottom("status")
-                .frame(
-                    egui::Frame::new()
-                        .fill(palette.surface)
-                        .inner_margin(egui::Margin::symmetric(22, 6)),
-                )
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new(&status)
-                                .size(theme::CAPTION)
-                                .color(palette.text_2),
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if widgets::chip(ui, false, "fechar").clicked() {
-                                self.status = None;
-                            }
-                        });
-                    });
-                });
+        if open_profile.get() {
+            self.open_profile();
         }
-
-        egui::CentralPanel::default()
-            .frame(
-                egui::Frame::new()
-                    .fill(palette.bg)
-                    .inner_margin(egui::Margin::symmetric(theme::CONTENT_MARGIN as i8, 16)),
-            )
-            .show(ui, |ui| {
-                // Vertical only. A page may be taller than the window — most of them are
-                // — but never wider: the tables scale their columns to the room they have
-                // (see `widgets::table`), the section hints truncate, and the prose wraps.
-                // A horizontal bar was the old way of hiding that a filter row or a set of
-                // columns was a few points too wide; `no_page_paints_past_the_right_edge`
-                // now fails the build instead.
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        // The cap is a maximum, so it has to be applied as one: a bare
-                        // `set_max_width(CONTENT_MAX_WIDTH)` *widens* the page to 1440 on
-                        // a laptop, and then every card is wider than the window it sits
-                        // in. On anything narrower than the cap, the viewport wins.
-                        ui.set_max_width(ui.available_width().min(theme::CONTENT_MAX_WIDTH));
-                        self.content(ui);
-                    });
-            });
+        for action in output.actions {
+            self.perform(action);
+        }
 
         // The forms float above the page, so they can be opened from any of them.
         if let Some(action) = pages::profile::show(&ctx, &mut self.profile) {
@@ -910,139 +812,37 @@ impl App {
             self.perform(action);
         }
 
-        // Ctrl+1..0 walks the rail, which is what a keyboard-first person expects of a
-        // list of ten pages.
-        let pressed = ctx.input(|input| {
-            (1..=10).find(|number| input.modifiers.command && input.key_pressed(key_for(*number)))
-        });
-        if let Some(page) = pressed.and_then(|index| Page::ALL.get(index - 1)) {
-            self.page = *page;
+        // A page may have asked for another one, or the vault preference may have moved
+        // under the chrome's own switch. Honour both, once, with the palette the model now
+        // holds.
+        let pending = self.goto.take();
+        let wanted_dark = self.theme().is_dark();
+        let current = Page::from_slug(chrome.screen_slug()).unwrap_or(self.page);
+        let target = pending.unwrap_or(current);
+        if pending.is_none() && chrome.is_dark() == wanted_dark {
+            self.chrome = Some(chrome);
+        } else {
+            self.page = target;
+            self.chrome = Some(self.chrome_for(target, wanted_dark));
         }
     }
 }
 
-/// The key for a page number: 1..9 then 0 for the tenth.
-fn key_for(number: usize) -> egui::Key {
-    match number {
-        1 => egui::Key::Num1,
-        2 => egui::Key::Num2,
-        3 => egui::Key::Num3,
-        4 => egui::Key::Num4,
-        5 => egui::Key::Num5,
-        6 => egui::Key::Num6,
-        7 => egui::Key::Num7,
-        8 => egui::Key::Num8,
-        9 => egui::Key::Num9,
-        _ => egui::Key::Num0,
-    }
-}
-
-/// One row of the rail.
-fn nav_item(ui: &mut egui::Ui, page: Page, selected: bool, count: Option<(usize, bool)>) -> egui::Response {
-    let palette = theme::palette(ui.ctx());
-    let height = RAIL_ROW;
-    let (rect, response) = ui.allocate_exact_size(
-        egui::Vec2::new(ui.available_width(), height),
-        egui::Sense::click(),
-    );
-    let hovered = response.hovered();
-    if selected {
-        ui.painter()
-            .rect_filled(rect, egui::CornerRadius::ZERO, palette.accent_bg);
-        let bar = egui::Rect::from_min_size(rect.min, egui::Vec2::new(3.0, rect.height()));
-        ui.painter()
-            .rect_filled(bar, egui::CornerRadius::ZERO, palette.accent);
-    } else if hovered {
-        ui.painter()
-            .rect_filled(rect, egui::CornerRadius::ZERO, palette.surface_2);
-    }
-    let colour = if selected { palette.accent } else { palette.text_2 };
-    let icon_rect = egui::Rect::from_min_size(
-        egui::pos2(rect.left() + 18.0, rect.center().y - 7.5),
-        egui::Vec2::splat(15.0),
-    );
-    icons::draw(
-        ui.painter(),
-        icon_rect,
-        if selected { palette.accent } else { palette.text_4 },
-        page.icon(),
-    );
-    ui.painter().text(
-        egui::pos2(rect.left() + 43.0, rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        page.label(),
-        egui::FontId::proportional(theme::BODY),
-        colour,
-    );
-    if let Some((value, urgent)) = count {
-        let tone = if urgent {
-            Tone::Danger
-        } else if value > 0 {
-            Tone::Slate
-        } else {
-            Tone::Na
-        };
-        let text = if value == 0 {
-            "—".to_owned()
-        } else {
-            value.to_string()
-        };
-        let (foreground, _, _) = tone.colours(&palette);
-        let galley = ui
-            .painter()
-            .layout_no_wrap(text, egui::FontId::proportional(theme::MICRO), foreground);
-        let size = galley.size() + egui::Vec2::new(14.0, 4.0);
-        let badge = egui::Rect::from_min_size(
-            egui::pos2(rect.right() - 18.0 - size.x, rect.center().y - size.y / 2.0),
-            size,
-        );
-        ui.painter()
-            .rect_filled(badge, egui::CornerRadius::same(10), palette.surface_3);
-        ui.painter()
-            .galley(badge.min + egui::Vec2::new(7.0, 2.0), galley, foreground);
-    }
-    response
-}
-
-/// A button in the rail, the width of the rail, aligned with the page rows.
-fn rail_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
-    let palette = theme::palette(ui.ctx());
-    let height = 30.0;
-    let (rect, response) = ui.allocate_exact_size(
-        egui::Vec2::new(ui.available_width(), height),
-        egui::Sense::click(),
-    );
-    if response.hovered() {
-        ui.painter()
-            .rect_filled(rect, egui::CornerRadius::ZERO, palette.surface_2);
-    }
-    let icon_rect = egui::Rect::from_min_size(
-        egui::pos2(rect.left() + 18.0, rect.center().y - 7.0),
-        egui::Vec2::splat(14.0),
-    );
-    icons::draw(ui.painter(), icon_rect, palette.text_4, Icon::Person);
-    ui.painter().text(
-        egui::pos2(rect.left() + 43.0, rect.center().y),
-        egui::Align2::LEFT_CENTER,
-        label,
-        egui::FontId::proportional(theme::BODY),
-        palette.text_2,
-    );
-    response
-}
-
 /// What the rail shows beside each page.
+///
+/// The shell's badge is one count, so the urgent flag the old rail used to colour its
+/// number is gone with the rail; a count of zero draws no badge at all.
 #[derive(Debug, Clone, Copy, Default)]
 struct Counters {
-    agenda: Option<(usize, bool)>,
-    invoices: Option<(usize, bool)>,
-    cofre: Option<(usize, bool)>,
-    regras: Option<(usize, bool)>,
-    diagnostico: Option<(usize, bool)>,
+    agenda: Option<usize>,
+    invoices: Option<usize>,
+    cofre: Option<usize>,
+    regras: Option<usize>,
+    diagnostico: Option<usize>,
 }
 
 impl Counters {
-    fn count_for(&self, page: Page) -> Option<(usize, bool)> {
+    fn count_for(&self, page: Page) -> Option<usize> {
         match page {
             Page::Agenda => self.agenda,
             Page::Recibos => self.invoices,
@@ -1061,7 +861,7 @@ impl Counters {
 pub struct Failure {
     message: String,
     today: String,
-    /// See [`App::theme_applied`]: the refusal window is white too.
+    /// Whether the light palette has been applied: the refusal window is white too.
     theme_applied: bool,
 }
 
@@ -1069,7 +869,7 @@ impl Failure {
     /// Build the window around a message.
     #[must_use]
     pub fn new(cc: &eframe::CreationContext<'_>, message: String, today: &str) -> Self {
-        theme::apply(&cc.egui_ctx, false);
+        brand::install(&cc.egui_ctx, false);
         Self {
             message,
             today: today.to_owned(),
@@ -1091,9 +891,11 @@ impl Failure {
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if !self.theme_applied {
+            theme::install(&ctx, brand::BRAND);
             theme::apply(&ctx, false);
             self.theme_applied = true;
         }
+        theme::refresh_window_theme(&ctx);
         let palette = theme::palette(&ctx);
         egui::CentralPanel::default()
             .frame(
@@ -1210,19 +1012,16 @@ mod tests {
     }
 
     #[test]
-    fn the_keyboard_reaches_the_first_ten_pages_and_the_rail_reaches_all_of_them() {
-        // Eleven pages and ten digits: Ctrl+1..9 and Ctrl+0 walk the rail, and the last
-        // page (About) is reached from the rail itself. The omission is deliberate and
-        // written here rather than left as a page nobody noticed was unreachable.
+    fn every_page_has_a_slug_and_the_rail_reaches_all_of_them() {
+        // Eleven pages and a grouped rail; Ctrl/Cmd+1..9 walks the first nine (the
+        // shell's keyboard map), and the last two are reached from the rail itself. The
+        // slug is what the preferences file remembers, so it must be unique and stable.
         assert_eq!(Page::ALL.len(), 11);
-        assert_eq!(Page::ALL.last().map(|page| page.label()), Some("About"));
-        let keys: Vec<egui::Key> = (1..=10).map(key_for).collect();
-        assert_eq!(keys.len(), 10, "one key per reachable digit");
-        for (index, key) in keys.iter().enumerate() {
-            assert!(
-                !keys[..index].contains(key),
-                "two pages share {key:?}, so one of them has no key"
-            );
+        let mut slugs = std::collections::BTreeSet::new();
+        for page in Page::ALL {
+            assert!(slugs.insert(page.slug()), "duplicate slug {}", page.slug());
         }
+        assert_eq!(slugs.len(), 11);
+        assert_eq!(Page::ALL.last().map(|page| page.label()), Some("About"));
     }
 }

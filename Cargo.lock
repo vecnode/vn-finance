@@ -619,6 +619,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "command-group"
+version = "5.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a68fa787550392a9d58f44c21a3022cfb3ea3e2458b7f85d3b399d0ceeccf409"
+dependencies = [
+ "nix",
+ "winapi",
+]
+
+[[package]]
 name = "concurrent-queue"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1796,6 +1806,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee6cda3051665f1fb8d9e08fc35c96d5a244fb1be711a03b71118828afc9a873"
 dependencies = [
  "jni-sys 0.3.1",
+]
+
+[[package]]
+name = "nix"
+version = "0.27.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2eb04e9c688eff1c89d72b407f168cf79bb9e867a9d3323ed6c01519eb9cc053"
+dependencies = [
+ "bitflags 2.13.2",
+ "cfg-if",
+ "libc",
 ]
 
 [[package]]
@@ -3066,6 +3087,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "typed-path"
+version = "0.12.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54ec2755506471f54baf5e4bb5499d8e510cc1caf271270e778a736bd2d7336c"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3166,44 +3193,100 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
+name = "vn-core"
+version = "0.3.0"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+
+[[package]]
+name = "vn-docker"
+version = "0.3.0"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "vn-platform"
+version = "0.3.0"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+dependencies = [
+ "command-group",
+ "fs4",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2",
+ "vn-core",
+ "vn-docker",
+ "zip",
+]
+
+[[package]]
+name = "vn-shell"
+version = "0.3.0"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+dependencies = [
+ "eframe",
+ "egui",
+ "serde",
+ "vn-core",
+ "vn-platform",
+ "vn-ui",
+]
+
+[[package]]
+name = "vn-ui"
+version = "0.3.0"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+dependencies = [
+ "egui",
+]
+
+[[package]]
 name = "vnf-core"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "miniz_oxide 0.9.1",
  "serde",
  "serde_json",
  "sha2",
  "unicode-normalization",
+ "vn-core",
 ]
 
 [[package]]
 name = "vnf-store"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
- "fs4",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
+ "vn-core",
+ "vn-platform",
  "vnf-core",
 ]
 
 [[package]]
 name = "vnf-ui"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "eframe",
  "egui",
  "egui_extras",
  "serde_json",
  "tempfile",
+ "vn-core",
+ "vn-platform",
+ "vn-shell",
+ "vn-ui",
  "vnf-core",
  "vnf-store",
 ]
 
 [[package]]
 name = "vnfin"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "eframe",
  "egui",
@@ -3631,6 +3714,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "winapi"
+version = "0.3.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c839a674fcd7a98952e593242ea400abe93992746761e38641405d28b00f419"
+dependencies = [
+ "winapi-i686-pc-windows-gnu",
+ "winapi-x86_64-pc-windows-gnu",
+]
+
+[[package]]
+name = "winapi-i686-pc-windows-gnu"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6"
+
+[[package]]
 name = "winapi-util"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3638,6 +3737,12 @@ checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "winapi-x86_64-pc-windows-gnu"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f"
 
 [[package]]
 name = "windows"
@@ -3989,7 +4094,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "serde_json",
  "vnf-core",
@@ -4119,6 +4224,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "zip"
+version = "8.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d04a6b5381502aa6087c94c669499eb1602eb9c5e8198e534de571f7154809b"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "indexmap",
+ "memchr",
+ "typed-path",
 ]
 
 [[package]]

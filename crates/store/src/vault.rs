@@ -15,16 +15,120 @@ use sha2::{Digest, Sha256};
 use vnf_core::estimate::Invoice;
 use vnf_core::types::TaxProfile;
 
-use crate::atomic::{
-    append_typed, read_json, read_jsonl, write_bytes_atomic, write_json_atomic, write_typed,
-};
 use crate::documents::{DocumentEntry, DocumentMeta, base_name, sanitise_document_name, stored_name};
-use crate::location::{
+use crate::place::{
     AUDIT_LOG, DOCUMENT_INDEX, DOCUMENTS_DIR, LEDGER_INVOICES, OBLIGATION_COMPLETIONS, PROFILE_FILE,
     SETTINGS_FILE, absolute,
 };
 use crate::settings::Settings;
 use crate::{StoreError, io_error};
+
+/// Read a JSON file, or `None` when it is not there.
+///
+/// The handle is the suite's [`vn_platform::store::JsonFile`], so the "missing, loaded,
+/// corrupt" distinction is the shared one; a corrupt file is still an error here,
+/// because the document index and the profile are not preferences.
+fn read_json(path: &Path) -> Result<Option<Value>, StoreError> {
+    let load = vn_platform::store::JsonFile::<Value>::new(path).load();
+    if load.is_invalid() {
+        return Err(StoreError::NotJson {
+            path: path.display().to_string(),
+            message: load.warning().unwrap_or("not valid JSON").to_owned(),
+        });
+    }
+    Ok(if load.is_loaded() { Some(load.value) } else { None })
+}
+
+/// Read a JSONL file, one record per non-blank line.
+///
+/// A line that is not JSON is reported with its number; the shared reader in
+/// `vn_core::lines` has the same rule, but this layer still needs the parsed values.
+fn read_jsonl(path: &Path) -> Result<Vec<Value>, StoreError> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let text = std::fs::read_to_string(path).map_err(|error| io_error(path, &error))?;
+    let mut records = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<Value>(line) {
+            Ok(value) => records.push(value),
+            Err(error) => {
+                return Err(StoreError::Corrupt {
+                    path: path.display().to_string(),
+                    line: index + 1,
+                    message: error.to_string(),
+                });
+            }
+        }
+    }
+    Ok(records)
+}
+
+/// Replace a JSON file atomically, pretty-printed with a trailing newline.
+fn write_json_atomic(path: &Path, value: &Value) -> Result<(), StoreError> {
+    write_typed(path, value)
+}
+
+/// Replace a file atomically with a serialised value.
+///
+/// Serialising the struct rather than a `Value` keeps the field order the struct
+/// declares, which is the order the reference writes and therefore the order a reader
+/// diffing a file from each implementation sees.
+fn write_typed<T>(path: &Path, value: &T) -> Result<(), StoreError>
+where
+    T: Serialize + ?Sized,
+{
+    let mut text = serde_json::to_string_pretty(value).map_err(|error| StoreError::Io {
+        path: path.display().to_string(),
+        message: error.to_string(),
+    })?;
+    text.push('\n');
+    write_bytes_atomic(path, text.as_bytes())
+}
+
+/// Replace a file atomically with the given bytes.
+fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
+    vn_platform::store::write_atomic(path, bytes).map_err(|error| StoreError::Io {
+        path: path.display().to_string(),
+        message: error.to_string(),
+    })
+}
+
+/// Append one serialised value as a line, keeping the struct's field order.
+fn append_typed<T>(path: &Path, value: &T) -> Result<(), StoreError>
+where
+    T: Serialize + ?Sized,
+{
+    let mut line = serde_json::to_string(value).map_err(|error| StoreError::Io {
+        path: path.display().to_string(),
+        message: error.to_string(),
+    })?;
+    line.push('\n');
+    append_text(path, &line)
+}
+
+/// Append text to a file, creating it and its folder when needed.
+///
+/// The append is synced: an invoice the person just recorded is worth a disk flush, and
+/// the suite's atomic *replace* is not the right shape for an append-only ledger.
+fn append_text(path: &Path, text: &str) -> Result<(), StoreError> {
+    use std::io::Write;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| io_error(parent, &error))?;
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(|error| io_error(path, &error))?;
+    file.write_all(text.as_bytes())
+        .map_err(|error| io_error(path, &error))?;
+    file.sync_data().map_err(|error| io_error(path, &error))?;
+    Ok(())
+}
 
 /// One line of the audit log.
 ///

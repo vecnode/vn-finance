@@ -7,6 +7,7 @@
 
 use std::path::PathBuf;
 
+use vn_platform::instance::InstanceGuard;
 use vnf_core::rollover::PackDiff;
 use vnf_core::rules::PackError;
 use vnf_core::types::LoadedPack;
@@ -14,7 +15,7 @@ use vnf_store::location::{Env, VaultLocationSource, resolve_vault_location, vaul
 use vnf_store::model::{DashboardModel, ModelConfig, ModelError, build_model};
 use vnf_store::pack::{PackOrigin, PackResolution, PackSearch, resolve_pack};
 use vnf_store::risk::{RiskLevel, check_data_dir_risk};
-use vnf_store::{CorpusLoad, StoreError, Vault, VaultLock};
+use vnf_store::{CorpusLoad, StoreError, Vault};
 
 /// Why the window could not open a vault.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,7 +51,7 @@ pub struct Session {
     changes: Option<PackDiff>,
     env: Env,
     /// Held for the lifetime of the window; dropping it releases the vault.
-    _lock: VaultLock,
+    _lock: InstanceGuard,
     version: String,
     runtime: String,
 }
@@ -87,14 +88,14 @@ impl Session {
     pub fn open_in(dir: &std::path::Path, env: &Env, version: &str, year: i64) -> Result<Self, OpenError> {
         std::fs::create_dir_all(dir)
             .map_err(|error| OpenError::Store(format!("{}: {error}", dir.display())))?;
-        let lock = VaultLock::acquire(dir).map_err(|error| OpenError::Locked(error.to_string()))?;
+        let lock = InstanceGuard::acquire(dir).map_err(|error| OpenError::Locked(error.to_string()))?;
         let vault = Vault::new(dir);
         vault
             .ensure()
             .map_err(|error| OpenError::Store(error.to_string()))?;
         // A failed audit line is not a reason to refuse to open: the vault is still
         // readable, and the person can see the window.
-        let _ = vault.append_audit("vault.opened", Some("janela"), &vnf_store::clock::now_iso8601());
+        let _ = vault.append_audit("vault.opened", Some("janela"), &vnf_store::now_iso8601());
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));

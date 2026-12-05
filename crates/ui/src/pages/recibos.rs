@@ -102,24 +102,28 @@ pub fn show(ui: &mut Ui, model: &DashboardModel, year: i64) -> Option<Action> {
         ui,
         &[
             Kpi {
+                text: false,
                 label: "Base tributável",
                 value: &value_base,
                 support: Some("o que faturaste, sem IVA"),
                 foot: Some(&base_foot),
             },
             Kpi {
+                text: false,
                 label: "IVA liquidado",
                 value: &value_iva,
                 support: Some("o imposto que cobraste em nome do Estado"),
                 foot: Some(&iva_foot),
             },
             Kpi {
+                text: false,
                 label: "Retenção sofrida",
                 value: &value_withheld,
                 support: Some("o IRS que o cliente reteve e entregou por ti"),
                 foot: Some(&withheld_foot),
             },
             Kpi {
+                text: false,
                 label: "Líquido a receber",
                 value: &value_net,
                 support: Some("o que os clientes te pagaram, ou vão pagar"),

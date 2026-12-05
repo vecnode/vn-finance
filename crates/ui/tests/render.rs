@@ -11,11 +11,13 @@
 
 use egui::{Pos2, RawInput, Rect, vec2};
 
+use vn_ui::screen::Screen;
 use vnf_store::location::Env;
 use vnf_store::model::DashboardModel;
 use vnf_ui::app::{Failure, Page, RAIL_FOOT, RAIL_ROW, WINDOW_MIN};
 use vnf_ui::pages::profile::Form;
 use vnf_ui::theme::{CONTENT_MARGIN, SIDEBAR_WIDTH};
+
 use vnf_ui::{App, Session};
 
 type Problem = Box<dyn std::error::Error>;
@@ -46,7 +48,7 @@ fn draw_with(
     // given once, so the harness gives each fresh context the palette the app is about
     // to draw. The window's own application of it is checked by
     // `the_window_draws_the_theme_saved_in_the_vault`.
-    vnf_ui::theme::apply(ctx, app.theme().is_dark());
+    vnf_ui::brand::install(ctx, app.theme().is_dark());
     let mut shapes = 0;
     for _ in 0..SETTLED {
         let input = RawInput {
@@ -59,6 +61,32 @@ fn draw_with(
         output.textures_delta.clear();
     }
     shapes
+}
+
+/// How many times one frame asks the native window for a theme, with or without focus.
+///
+/// The title bar is the one surface the window does not paint, so the only thing a
+/// headless test can see of it is the commands the frame sends the window.
+fn theme_commands(app: &mut App, ctx: &egui::Context, focused: bool) -> usize {
+    vnf_ui::brand::install(ctx, app.theme().is_dark());
+    let input = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 900.0))),
+        focused,
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |ui| app.draw(ui));
+    output.textures_delta.clear();
+    output
+        .viewport_output
+        .remove(&egui::ViewportId::ROOT)
+        .map(|viewport| {
+            viewport
+                .commands
+                .iter()
+                .filter(|command| matches!(command, egui::ViewportCommand::SetTheme(_)))
+                .count()
+        })
+        .unwrap_or(0)
 }
 
 /// How many passes a window needs before its layout stops moving.
@@ -93,7 +121,7 @@ fn painted_text_at(app: &mut App, size: egui::Vec2) -> Vec<(String, Rect)> {
     }
 
     let ctx = egui::Context::default();
-    vnf_ui::theme::apply(&ctx, app.theme().is_dark());
+    vnf_ui::brand::install(&ctx, app.theme().is_dark());
     let mut texts = Vec::new();
     for _ in 0..SETTLED {
         let input = RawInput {
@@ -138,7 +166,7 @@ fn seeded(dir: &std::path::Path) -> Result<(), Problem> {
         ..Default::default()
     })?;
     session.vault().save_profile(&profile)?;
-    let now = vnf_store::clock::now_iso8601();
+    let now = vnf_store::now_iso8601();
     for (number, date, base) in [
         ("FR 2026/1", "2026-02-10", 120_000_i64),
         ("FR 2026/2", "2026-05-04", 350_000),
@@ -210,7 +238,10 @@ fn a_new_vault_opens_in_the_dark_palette() -> Result<(), Problem> {
         vnf_ui::theme::is_dark(&ctx),
         "the window followed the desktop instead of its own default"
     );
-    assert_eq!(vnf_ui::theme::palette(&ctx), Palette::dark());
+    assert_eq!(
+        vnf_ui::theme::palette(&ctx),
+        Palette::for_brand(&vnf_ui::BRAND, true)
+    );
     Ok(())
 }
 
@@ -228,12 +259,18 @@ fn the_window_draws_the_theme_saved_in_the_vault() -> Result<(), Problem> {
         let mut app = app_for(dir.path())?;
         let ctx = egui::Context::default();
         draw_at(&mut app, &ctx, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::dark());
+        assert_eq!(
+            vnf_ui::theme::palette(&ctx),
+            Palette::for_brand(&vnf_ui::BRAND, true)
+        );
 
         // The page asks for the change; the window performs it and rebuilds from the vault.
         app.perform(Action::SetTheme(Theme::Light));
         draw_at(&mut app, &ctx, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::light());
+        assert_eq!(
+            vnf_ui::theme::palette(&ctx),
+            Palette::for_brand(&vnf_ui::BRAND, false)
+        );
     }
 
     // And it was written, so the next window opens light without being told again.
@@ -243,12 +280,18 @@ fn the_window_draws_the_theme_saved_in_the_vault() -> Result<(), Problem> {
         let mut app = App::build(reopened, TODAY, YEAR);
         let fresh = egui::Context::default();
         draw_at(&mut app, &fresh, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&fresh), Palette::light());
+        assert_eq!(
+            vnf_ui::theme::palette(&fresh),
+            Palette::for_brand(&vnf_ui::BRAND, false)
+        );
 
         // Back to the default: the same door, in the other direction.
         app.perform(Action::SetTheme(Theme::Dark));
         draw_at(&mut app, &fresh, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&fresh), Palette::dark());
+        assert_eq!(
+            vnf_ui::theme::palette(&fresh),
+            Palette::for_brand(&vnf_ui::BRAND, true)
+        );
     }
 
     let reopened = session(dir.path())?;
@@ -365,15 +408,18 @@ fn a_light_desktop_cannot_turn_the_window_light() -> Result<(), Problem> {
         vnf_ui::theme::is_dark(&ctx),
         "the window took the desktop's light mode"
     );
-    assert_eq!(vnf_ui::theme::palette(&ctx), vnf_ui::theme::Palette::dark());
+    assert_eq!(
+        vnf_ui::theme::palette(&ctx),
+        vnf_ui::theme::Palette::for_brand(&vnf_ui::BRAND, true)
+    );
     Ok(())
 }
 
 #[test]
 fn the_header_is_the_title_and_the_subtitle_and_nothing_else() -> Result<(), Problem> {
     // What the person asked for, stated as the words that must and must not be painted:
-    // one title, the subtitle of the page showing, the profile in the rail rather than
-    // the top bar, and no rule-pack counts anywhere in the header.
+    // one title, the subtitle of the page showing, the profile reachable from the page
+    // header rather than the top bar, and no rule-pack counts anywhere in the header.
     let dir = tempfile::tempdir()?;
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
@@ -381,10 +427,16 @@ fn the_header_is_the_title_and_the_subtitle_and_nothing_else() -> Result<(), Pro
 
     let titles = texts.iter().filter(|text| *text == "vn-finance").count();
     assert_eq!(titles, 1, "the window's name is painted {titles} times");
+    // The chrome draws the page's own heading and its subtitle as two lines, so the
+    // assertion is two strings rather than the old "title — subtitle" joined by hand.
+    assert!(
+        texts.iter().any(|text| text == "Resumo"),
+        "the header lost the page heading: {texts:?}"
+    );
     assert!(
         texts
             .iter()
-            .any(|text| text == "Resumo — Indicadores do exercício, enquadramento fiscal e alertas"),
+            .any(|text| text == "Indicadores do exercício, enquadramento fiscal e alertas"),
         "the header lost its page subtitle: {texts:?}"
     );
     for gone in [
@@ -403,6 +455,69 @@ fn the_header_is_the_title_and_the_subtitle_and_nothing_else() -> Result<(), Pro
     assert!(
         texts.iter().any(|text| text == "Perfil"),
         "the rail lost its profile button: {texts:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn the_window_tells_its_title_bar_the_palette_again_once_it_is_up() -> Result<(), Problem> {
+    // The native title bar is the one surface this window does not paint. egui's theme
+    // command travels with the first frame and, on Windows, arrives while the window is
+    // still coming up: the title takes the palette and the caption does not, so a dark
+    // window on a light desktop opens with a white title on a white bar. The window owes
+    // the title bar one more message, once it is up — and only one.
+    let dir = tempfile::tempdir()?;
+    seeded(dir.path())?;
+    let mut app = app_for(dir.path())?;
+    let ctx = egui::Context::default();
+
+    // The first frame: egui's own command, the one that is too early. The window asks for
+    // the frame that can repair the caption, and says nothing itself.
+    assert_eq!(
+        theme_commands(&mut app, &ctx, true),
+        1,
+        "the first frame is egui's"
+    );
+    // The window is up: one more, in the palette the vault holds.
+    assert_eq!(
+        theme_commands(&mut app, &ctx, true),
+        1,
+        "the second frame is the window's"
+    );
+    // And then nothing: a command per frame would be a command per frame forever.
+    assert_eq!(theme_commands(&mut app, &ctx, true), 0, "told once");
+    Ok(())
+}
+
+#[test]
+fn the_window_tells_its_title_bar_the_palette_on_the_first_frame_it_has_focus() -> Result<(), Problem> {
+    // A window that opens behind another one is not the active one, and the caption that
+    // goes wrong is the active caption: the message waits for the frame that brings focus
+    // rather than being spent while inactive.
+    let dir = tempfile::tempdir()?;
+    seeded(dir.path())?;
+    let mut app = app_for(dir.path())?;
+    let ctx = egui::Context::default();
+
+    assert_eq!(
+        theme_commands(&mut app, &ctx, false),
+        1,
+        "the first frame is egui's"
+    );
+    assert_eq!(
+        theme_commands(&mut app, &ctx, false),
+        0,
+        "inactive: nothing to repaint"
+    );
+    assert_eq!(
+        theme_commands(&mut app, &ctx, true),
+        1,
+        "focus arrives, and the window says it"
+    );
+    assert_eq!(
+        theme_commands(&mut app, &ctx, true),
+        0,
+        "told once, not once per focus"
     );
     Ok(())
 }
@@ -558,7 +673,7 @@ fn a_small_window_scrolls_rather_than_losing_the_page() -> Result<(), Problem> {
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
     let ctx = egui::Context::default();
-    for page in Page::ALL {
+    for page in Page::ALL.iter().copied() {
         app.go(page);
         let shapes = draw_at(&mut app, &ctx, vec2(WINDOW_MIN[0], WINDOW_MIN[1]));
         assert!(
@@ -605,7 +720,7 @@ fn every_page_draws_without_panicking() -> Result<(), Problem> {
     let dir = tempfile::tempdir()?;
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
-    for page in Page::ALL {
+    for page in Page::ALL.iter().copied() {
         app.go(page);
         let shapes = draw(&mut app);
         assert!(shapes > 50, "{} drew only {shapes} shapes", page.label());
@@ -627,7 +742,7 @@ fn no_page_paints_past_the_right_edge() -> Result<(), Problem> {
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
     for size in [vec2(WINDOW_MIN[0], WINDOW_MIN[1]), vec2(1280.0, 900.0)] {
-        for page in Page::ALL {
+        for page in Page::ALL.iter().copied() {
             app.go(page);
             let texts = painted_text_at(&mut app, size);
             let right = size.x - CONTENT_MARGIN;
@@ -668,7 +783,7 @@ fn painted_rects_at(app: &mut App, ctx: &egui::Context, size: egui::Vec2) -> Vec
         }
     }
 
-    vnf_ui::theme::apply(ctx, app.theme().is_dark());
+    vnf_ui::brand::install(ctx, app.theme().is_dark());
     let mut rects = Vec::new();
     for _ in 0..RECTS_SETTLED {
         let input = RawInput {
@@ -712,7 +827,7 @@ fn no_painted_box_reaches_past_the_right_edge() -> Result<(), Problem> {
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
     for size in [vec2(WINDOW_MIN[0], WINDOW_MIN[1]), vec2(1280.0, 900.0)] {
-        for page in Page::ALL {
+        for page in Page::ALL.iter().copied() {
             app.go(page);
             let ctx = egui::Context::default();
             let rects = painted_rects_at(&mut app, &ctx, size);
@@ -781,7 +896,7 @@ fn every_page_draws_without_a_profile_too() -> Result<(), Problem> {
     // The pages that need a profile say so; the rest must keep working without one.
     let dir = tempfile::tempdir()?;
     let mut app = app_for(dir.path())?;
-    for page in Page::ALL {
+    for page in Page::ALL.iter().copied() {
         app.go(page);
         let shapes = draw(&mut app);
         assert!(
@@ -836,7 +951,7 @@ fn painted_fonts_at(app: &mut App, size: egui::Vec2) -> Vec<(String, egui::FontF
     }
 
     let ctx = egui::Context::default();
-    vnf_ui::theme::apply(&ctx, app.theme().is_dark());
+    vnf_ui::brand::install(&ctx, app.theme().is_dark());
     let mut fonts = Vec::new();
     for _ in 0..SETTLED {
         let input = RawInput {
@@ -1032,7 +1147,7 @@ fn an_invoice_outside_the_scope_of_the_tax_draws_with_its_own_label() -> Result<
     seeded(dir.path())?;
     {
         let session = session(dir.path())?;
-        let now = vnf_store::clock::now_iso8601();
+        let now = vnf_store::now_iso8601();
         // A document with no VAT whose stated ground is "não sujeito" — which is not the
         // art. 53.º exemption and must not be shown as one. Every value here is invented
         // for the fixture.

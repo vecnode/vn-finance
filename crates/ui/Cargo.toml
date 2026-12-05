@@ -14,6 +14,11 @@ workspace = true
 [dependencies]
 vnf-core = { workspace = true }
 vnf-store = { workspace = true }
+# The suite's drawing kit, its eframe shell, and the machine half the session touches.
+vn-core = { workspace = true }
+vn-platform = { workspace = true }
+vn-ui = { workspace = true }
+vn-shell = { workspace = true }
 egui = { workspace = true }
 egui_extras = { workspace = true }
 # Only for the `App` trait and `CreationContext`; the renderer and the window live in

@@ -189,30 +189,35 @@ fn figures(ui: &mut Ui, model: &DashboardModel, year: i64) {
 
     let items = vec![
         Kpi {
+            text: false,
             label: &label_gross,
             value: &value_gross,
             support: Some("Base de incidência dos recibos emitidos no exercício"),
             foot: Some(&foot_documents),
         },
         Kpi {
+            text: false,
             label: "Retenções na fonte",
             value: &value_retained,
             support: None,
             foot: Some("soma dos quatro trimestres"),
         },
         Kpi {
+            text: false,
             label: "IVA liquidado (acum.)",
             value: &value_iva,
             support: None,
             foot: Some(&foot_regime),
         },
         Kpi {
+            text: false,
             label: &label_ss,
             value: &value_ss,
             support: ss_support.as_deref(),
             foot: ss_foot.as_deref(),
         },
         Kpi {
+            text: false,
             label: "Reserva recomendada",
             value: &reserve,
             support: Some(reserve_support),

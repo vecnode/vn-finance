@@ -172,9 +172,10 @@ spacing, the same cards, tables and status pills.
 
 Two things are worth knowing:
 
-- **The palette is tested.** `theme.rs` computes WCAG contrast for every text
-  token against every surface it is used on, in both modes. The stylesheet this
-  was ported from failed that in twenty places.
+- **The palette is tested, upstream.** The palette, the type scale and the widget
+  vocabulary are `vn_ui`'s; its tests compute WCAG contrast for every text token against
+  every surface it is used on, in both modes, for each accent family. This application
+  supplies a `Brand` (the crimson accountant's family) and no colour of its own.
 - **"It draws" is a test.** `crates/ui/tests/render.rs` runs one real egui pass
   per page through `Context::run_ui` — no window, no GPU, no display — and asserts
   each page produced its shapes, in both palettes, from a real vault. It runs in

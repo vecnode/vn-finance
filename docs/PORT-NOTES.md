@@ -24,7 +24,7 @@ at all**. `cargo tree -p vnfin` contains no `ureq`, `rustls`, `reqwest`, `hyper`
 | `crates/store/src/lock.rs` | 91 | `vn_platform::instance::InstanceGuard` |
 | `crates/store/src/clock.rs` | 99 | `vn_platform::store::now_unix_millis` + `vn_core::time::format_unix_millis` (one helper, `vnf_store::now_iso8601`) |
 | `crates/store/src/location.rs` | 580 | `vn_platform::paths` for the writability probe; the vault's own pointer/remembered-folder contract moved to `crates/store/src/place.rs` (about 320 lines of policy, no directory chooser) |
-| `crates/ui/src/app.rs` — the chrome half | 438 removed, 224 added | `vn_shell::chrome::{Chrome, View, ShellEvent}` |
+| `crates/ui/src/app.rs` — the chrome half | 445 removed, 236 added | `vn_shell::chrome::{Chrome, View, ShellEvent}` |
 | `crates/ui/src/brand.rs` — the drawing half | 47 removed, 32 added | `vn_ui::theme` and `vn_ui::brand`; only `TILE` (the window-icon bytes) and the `Brand` stay |
 | `crates/core/src/dates.rs` — civil arithmetic | 46 removed, 12 added | `vn_core::time::{days_from_civil, civil_from_days, weekday}` |
 

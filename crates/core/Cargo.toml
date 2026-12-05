@@ -12,6 +12,10 @@ publish = false
 workspace = true
 
 [dependencies]
+# The suite's clock-free civil arithmetic. The tax calendar keeps its own vocabulary
+# (`DateError`, `DateSpan`, Portuguese month names) and delegates the day-number
+# arithmetic to `vn_core::time`.
+vn-core = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

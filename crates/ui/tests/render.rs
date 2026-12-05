@@ -236,7 +236,10 @@ fn a_new_vault_opens_in_the_dark_palette() -> Result<(), Problem> {
         vnf_ui::theme::is_dark(&ctx),
         "the window followed the desktop instead of its own default"
     );
-    assert_eq!(vnf_ui::theme::palette(&ctx), Palette::dark());
+    assert_eq!(
+        vnf_ui::theme::palette(&ctx),
+        Palette::for_brand(&vnf_ui::BRAND, true)
+    );
     Ok(())
 }
 
@@ -254,12 +257,18 @@ fn the_window_draws_the_theme_saved_in_the_vault() -> Result<(), Problem> {
         let mut app = app_for(dir.path())?;
         let ctx = egui::Context::default();
         draw_at(&mut app, &ctx, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::dark());
+        assert_eq!(
+            vnf_ui::theme::palette(&ctx),
+            Palette::for_brand(&vnf_ui::BRAND, true)
+        );
 
         // The page asks for the change; the window performs it and rebuilds from the vault.
         app.perform(Action::SetTheme(Theme::Light));
         draw_at(&mut app, &ctx, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&ctx), Palette::light());
+        assert_eq!(
+            vnf_ui::theme::palette(&ctx),
+            Palette::for_brand(&vnf_ui::BRAND, false)
+        );
     }
 
     // And it was written, so the next window opens light without being told again.
@@ -269,12 +278,18 @@ fn the_window_draws_the_theme_saved_in_the_vault() -> Result<(), Problem> {
         let mut app = App::build(reopened, TODAY, YEAR);
         let fresh = egui::Context::default();
         draw_at(&mut app, &fresh, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&fresh), Palette::light());
+        assert_eq!(
+            vnf_ui::theme::palette(&fresh),
+            Palette::for_brand(&vnf_ui::BRAND, false)
+        );
 
         // Back to the default: the same door, in the other direction.
         app.perform(Action::SetTheme(Theme::Dark));
         draw_at(&mut app, &fresh, vec2(1280.0, 900.0));
-        assert_eq!(vnf_ui::theme::palette(&fresh), Palette::dark());
+        assert_eq!(
+            vnf_ui::theme::palette(&fresh),
+            Palette::for_brand(&vnf_ui::BRAND, true)
+        );
     }
 
     let reopened = session(dir.path())?;
@@ -391,7 +406,10 @@ fn a_light_desktop_cannot_turn_the_window_light() -> Result<(), Problem> {
         vnf_ui::theme::is_dark(&ctx),
         "the window took the desktop's light mode"
     );
-    assert_eq!(vnf_ui::theme::palette(&ctx), vnf_ui::theme::Palette::dark());
+    assert_eq!(
+        vnf_ui::theme::palette(&ctx),
+        vnf_ui::theme::Palette::for_brand(&vnf_ui::BRAND, true)
+    );
     Ok(())
 }
 

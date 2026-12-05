@@ -233,6 +233,7 @@ impl App {
         // whose title-bar message is the hardest to correct.
         let mut app = Self::build(session, today, year);
         let theme = app.theme();
+        theme::install(&cc.egui_ctx, brand::BRAND);
         theme::apply(&cc.egui_ctx, theme.is_dark());
         app.applied_theme = Some(theme);
         app
@@ -813,6 +814,9 @@ impl App {
     /// honestly assert about a layout.
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        // The suite's kit draws from the brand the application installs; this is the
+        // one place a headless render and the real window both pass through.
+        theme::install(&ctx, brand::BRAND);
         // What the vault says the window should look like. Without a model there is no
         // answer, and the default is what the context already holds.
         let wanted = self.theme();

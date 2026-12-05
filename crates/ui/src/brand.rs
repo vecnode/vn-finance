@@ -13,6 +13,23 @@
 //! (`assets/logo/BRAND.md`).
 
 use egui::{Color32, ColorImage, Context, Painter, Pos2, Rect, TextureHandle, TextureOptions, Ui, Vec2};
+use vn_ui::theme::{Accent, Brand, Geometry, Mark};
+
+/// The application's identity, as the suite's kit asks for it.
+///
+/// The accent is the suite's tested crimson — the accountant's family — and the geometry
+/// is the suite's spacious window with this application's own minimum width, because the
+/// invoices table was reviewed at 920 points and the rail is measured against that.
+pub const BRAND: Brand = Brand {
+    name: "vn-finance",
+    tagline: "A local tax assistant.",
+    accent: Accent::CRIMSON,
+    mark: Mark::CRIMSON,
+    geometry: Geometry {
+        window_min: [920.0, 740.0],
+        ..Geometry::SPACIOUS
+    },
+};
 
 /// The application tile: 64 × 64 unmultiplied RGBA, on the suite's ink.
 pub const TILE: &[u8] = include_bytes!("../../../assets/logo/vn-finance-app.rgba");

@@ -52,30 +52,35 @@ pub fn show(ui: &mut Ui, model: &DashboardModel) -> Option<Action> {
         ui,
         &[
             Kpi {
+                text: false,
                 label: "Versão do pacote",
                 value: &version,
                 support: None,
                 foot: Some(&origin_foot),
             },
             Kpi {
+                text: false,
                 label: "Ano",
                 value: &year,
                 support: None,
                 foot: None,
             },
             Kpi {
+                text: false,
                 label: "Fontes",
                 value: &sources,
                 support: None,
                 foot: Some(&format!("{} oficiais", summary.official_sources)),
             },
             Kpi {
+                text: false,
                 label: "Obrigações",
                 value: &obligations,
                 support: None,
                 foot: Some(&format!("{} sem data fixa", summary.event_driven)),
             },
             Kpi {
+                text: false,
                 label: "Verificadas",
                 value: &verified,
                 support: None,

@@ -11,11 +11,15 @@
 
 pub mod app;
 pub mod brand;
-pub mod icons;
 pub mod pages;
 pub mod session;
-pub mod theme;
-pub mod widgets;
+
+// The theme, the widget vocabulary and the icon set are the suite's, not this
+// application's. Re-exporting them keeps every existing `crate::theme::…`,
+// `crate::widgets::…` and `crate::icons::…` path resolving to `vn_ui`, so the pages did
+// not have to learn three new paths in a port that is otherwise about deletion.
+pub use vn_ui::{icons, theme, widgets};
 
 pub use app::App;
+pub use brand::BRAND;
 pub use session::Session;

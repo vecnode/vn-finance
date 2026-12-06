@@ -465,35 +465,37 @@ fn the_window_tells_its_title_bar_the_palette_again_once_it_is_up() -> Result<()
     // command travels with the first frame and, on Windows, arrives while the window is
     // still coming up: the title takes the palette and the caption does not, so a dark
     // window on a light desktop opens with a white title on a white bar. The window owes
-    // the title bar one more message, once it is up — and only one.
+    // the title bar a repair on the first eight active frames — the caption may still be
+    // being created — and then silence.
     let dir = tempfile::tempdir()?;
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
     let ctx = egui::Context::default();
 
-    // The first frame: egui's own command, the one that is too early. The window asks for
-    // the frame that can repair the caption, and says nothing itself.
+    // The first frame: egui's own command plus the window's first repair.
     assert_eq!(
         theme_commands(&mut app, &ctx, true),
-        1,
-        "the first frame is egui's"
+        2,
+        "the first frame is egui's, plus the window's first repair"
     );
-    // The window is up: one more, in the palette the vault holds.
+    // The caption may still be coming up, so the repair repeats once per active frame.
+    for frame in 2..=8 {
+        assert_eq!(theme_commands(&mut app, &ctx, true), 1, "repair on frame {frame}");
+    }
+    // Eight attempts is the budget: a command per frame forever is the bug this replaces.
     assert_eq!(
         theme_commands(&mut app, &ctx, true),
-        1,
-        "the second frame is the window's"
+        0,
+        "eight attempts, then silence"
     );
-    // And then nothing: a command per frame would be a command per frame forever.
-    assert_eq!(theme_commands(&mut app, &ctx, true), 0, "told once");
     Ok(())
 }
 
 #[test]
 fn the_window_tells_its_title_bar_the_palette_on_the_first_frame_it_has_focus() -> Result<(), Problem> {
     // A window that opens behind another one is not the active one, and the caption that
-    // goes wrong is the active caption: the message waits for the frame that brings focus
-    // rather than being spent while inactive.
+    // goes wrong is the active caption: the repair waits for the frame that brings focus
+    // rather than being spent while inactive, then runs its eight attempts from there.
     let dir = tempfile::tempdir()?;
     seeded(dir.path())?;
     let mut app = app_for(dir.path())?;
@@ -509,15 +511,17 @@ fn the_window_tells_its_title_bar_the_palette_on_the_first_frame_it_has_focus() 
         0,
         "inactive: nothing to repaint"
     );
-    assert_eq!(
-        theme_commands(&mut app, &ctx, true),
-        1,
-        "focus arrives, and the window says it"
-    );
+    for frame in 1..=8 {
+        assert_eq!(
+            theme_commands(&mut app, &ctx, true),
+            1,
+            "focus arrives, and the window repairs on frame {frame}"
+        );
+    }
     assert_eq!(
         theme_commands(&mut app, &ctx, true),
         0,
-        "told once, not once per focus"
+        "eight attempts, not once per focus"
     );
     Ok(())
 }

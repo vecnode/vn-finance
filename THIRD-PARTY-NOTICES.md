@@ -8,7 +8,7 @@ licence; this file is generated from `cargo metadata` by `cargo xtask notices`, 
 Nothing here is redistributed as source in this repository: they are dependencies
 fetched by Cargo at build time.
 
-409 crates.
+410 crates.
 
 | Crate | Version | Licence |
 | --- | --- | --- |
@@ -331,11 +331,12 @@ fetched by Cargo at build time.
 | `vello_common` | 0.2.0 | Apache-2.0 OR MIT |
 | `vello_cpu` | 0.2.0 | Apache-2.0 OR MIT |
 | `version_check` | 0.9.5 | MIT/Apache-2.0 |
-| `vn-core` | 0.3.0 | AGPL-3.0-only |
-| `vn-docker` | 0.3.0 | AGPL-3.0-only |
-| `vn-platform` | 0.3.0 | AGPL-3.0-only |
-| `vn-shell` | 0.3.0 | AGPL-3.0-only |
-| `vn-ui` | 0.3.0 | AGPL-3.0-only |
+| `vn-core` | 0.3.5 | AGPL-3.0-only |
+| `vn-docker` | 0.3.5 | AGPL-3.0-only |
+| `vn-graph` | 0.3.5 | AGPL-3.0-only |
+| `vn-platform` | 0.3.5 | AGPL-3.0-only |
+| `vn-shell` | 0.3.5 | AGPL-3.0-only |
+| `vn-ui` | 0.3.5 | AGPL-3.0-only |
 | `walkdir` | 2.5.0 | Unlicense/MIT |
 | `wasip2` | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `wasm-bindgen` | 0.2.130 | MIT OR Apache-2.0 |

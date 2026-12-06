@@ -7,6 +7,7 @@
 | Shared foundation | `vn-core`, `vn-platform`, `vn-ui`, `vn-shell`, all pinned at `tag = "v0.3.0"` |
 | Not taken | `vn-net` — absent from `Cargo.toml` **and** from `Cargo.lock` |
 | Gate | `cargo xtask ci` (fmt, clippy `-D warnings`, tests, source audit, lockfile audit, notices) |
+| Later | 0.1.9 moves the same tree to `v0.3.5`; the port record above is unchanged |
 
 The promise this port is held to is the one the application has always made: **no socket
 at all**. `cargo tree -p vnfin` contains no `ureq`, `rustls`, `reqwest`, `hyper`,

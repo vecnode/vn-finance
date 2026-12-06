@@ -9,7 +9,7 @@ members = ["crates/*", "apps/*", "xtask"]
 default-members = ["apps/vnfin"]
 
 [workspace.package]
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 license = "AGPL-3.0-only"
 rust-version = "1.95"
@@ -46,10 +46,10 @@ vnf-ui = { path = "crates/ui" }
 # The shared foundation, by exact tag. A future bump edits this block and nothing else;
 # `vn-net` is deliberately absent — this application's promise is that there is no
 # socket in its graph, and an optional dependency still appears in `Cargo.lock`.
-vn-core = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.0" }
-vn-platform = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.0" }
-vn-ui = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.0" }
-vn-shell = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.0" }
+vn-core = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.5" }
+vn-platform = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.5" }
+vn-ui = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.5" }
+vn-shell = { git = "https://github.com/vecnode/vn-core", tag = "v0.3.5" }
 
 serde = { version = "1.0.229", features = ["derive"] }
 # `preserve_order` matters twice: the vault files keep the field order the reference

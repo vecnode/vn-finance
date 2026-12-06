@@ -94,7 +94,7 @@ cargo build --release
   o que fica deliberadamente por proteger, e como reportar uma vulnerabilidade em
   privado.
 - A fundação partilhada (`vn-core`, `vn-platform`, `vn-ui`, `vn-shell`) está fixada por
-  etiqueta em **vn-core v0.3.0**; o registo da portagem, com a tabela do que foi
+  etiqueta em **vn-core v0.3.5**; o registo da portagem, com a tabela do que foi
   apagado, está em [`docs/PORT-NOTES.md`](docs/PORT-NOTES.md).
 - [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) é gerado a partir de
   `cargo metadata` e a CI falha se ficar desatualizado. Todas as crates são Rust puro:

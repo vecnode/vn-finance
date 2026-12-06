@@ -3194,21 +3194,30 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vn-core"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.3.5"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.5#4c418b1690e60670573cb2b4bdc3ac1e2ae9319a"
 
 [[package]]
 name = "vn-docker"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.3.5"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.5#4c418b1690e60670573cb2b4bdc3ac1e2ae9319a"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
+name = "vn-graph"
+version = "0.3.5"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.5#4c418b1690e60670573cb2b4bdc3ac1e2ae9319a"
+dependencies = [
+ "serde",
+ "vn-core",
+]
+
+[[package]]
 name = "vn-platform"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.3.5"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.5#4c418b1690e60670573cb2b4bdc3ac1e2ae9319a"
 dependencies = [
  "command-group",
  "fs4",
@@ -3223,8 +3232,8 @@ dependencies = [
 
 [[package]]
 name = "vn-shell"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.3.5"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.5#4c418b1690e60670573cb2b4bdc3ac1e2ae9319a"
 dependencies = [
  "eframe",
  "egui",
@@ -3236,15 +3245,17 @@ dependencies = [
 
 [[package]]
 name = "vn-ui"
-version = "0.3.0"
-source = "git+https://github.com/vecnode/vn-core?tag=v0.3.0#cc17ea069ec0b376ce288f651ba1bcf872b2d31c"
+version = "0.3.5"
+source = "git+https://github.com/vecnode/vn-core?tag=v0.3.5#4c418b1690e60670573cb2b4bdc3ac1e2ae9319a"
 dependencies = [
  "egui",
+ "vn-core",
+ "vn-graph",
 ]
 
 [[package]]
 name = "vnf-core"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "miniz_oxide 0.9.1",
  "serde",
@@ -3256,7 +3267,7 @@ dependencies = [
 
 [[package]]
 name = "vnf-store"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "serde",
  "serde_json",
@@ -3269,7 +3280,7 @@ dependencies = [
 
 [[package]]
 name = "vnf-ui"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eframe",
  "egui",
@@ -3286,7 +3297,7 @@ dependencies = [
 
 [[package]]
 name = "vnfin"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "eframe",
  "egui",
@@ -4094,7 +4105,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "serde_json",
  "vnf-core",
